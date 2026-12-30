@@ -283,7 +283,7 @@
     }
     if(id==='circuits')return `<section class="print-section"><h2>Cablaggi e collegamenti · ${esc(vtType())}</h2>${vtSchemeBody()}${sign}</section>`;
     if(id==='unifilar')return `<section class="print-section"><h2>${vtPV()?'Collegamenti FV / riferimento schema unifilare':'Schema funzionale'} · ${esc(vtType())}</h2><p>${vtPV()?"I collegamenti qui elencati non sostituiscono lo schema unifilare dell’impianto fotovoltaico realizzato, che va allegato e verificato ove richiesto.":"I collegamenti sono dichiarati dal compilatore e non verificati automaticamente dal software."}</p>${vtSchemeBody()}${vtPrintEntry('Riferimento elaborato',state.vtSchemaRif)}${sign}</section>`;
-    if(id==='verification')return `<section class="print-section"><h2>Rapporto di collaudo · ${esc(vtType())}</h2><p class="notice-small">Esiti e misure inseriti dal compilatore, non attestati automaticamente dal software.</p>${vtPrintEntry('Data',state.vtDataVerifiche)}${vtPrintEntry('Strumenti',state.vtStrumenti)}${printableTable(['Controllo','Esito','Risultati / note'],items.map((s,i)=>[s,verified[i]?.outcome||'Da eseguire',verified[i]?.note||'']))}${sign}</section>`;
+    if(id==='verification')return `<section class="print-section vt-pv-checks"><h2>Rapporto di collaudo · ${esc(vtType())}</h2><p class="notice-small">Esiti e misure inseriti dal compilatore, non attestati automaticamente dal software.</p>${vtPrintEntry('Data',state.vtDataVerifiche)}${vtPrintEntry('Strumenti',state.vtStrumenti)}${printableTable(['Controllo','Esito','Risultati / note'],items.map((s,i)=>[s,verified[i]?.outcome||'Da eseguire',verified[i]?.note||'']))}${sign}</section>`;
     return oldPrintPart(id);
   };
   const oldMinisterialDico=ministerialDico;
