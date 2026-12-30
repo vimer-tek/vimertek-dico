@@ -120,6 +120,9 @@ function rtFieldVal(k){
  if(k==='description')return state.workDescription||'';
  if(k==='norms')return state.vtNormaRiferimento||state.technicalStandard||'';
  if(k==='siteConditions')return state.vtPvUbicazione||'';
+ // Mostra le informazioni esistenti senza salvarle o attribuire loro una verifica.
+ if(state.installationType==='Fotovoltaico' && ['maxVoc','isc','voltageDrop','cableSizing','protectionCoord','earthing','gridInterface'].includes(k))
+  return rtAutoInfo().suggestions[k]||'';
  return '';
 }
 function rtDesigner(){
@@ -175,6 +178,20 @@ function rtAutoInfo(){
  if(String(norm).trim())suggestions.norms=String(norm).trim();
  if(Number.isFinite(vocCold))suggestions.maxVoc=rtItNumber(vocCold,2)+' V DC per stringa ('+n+' moduli × '+rtItNumber(voc,2)+' V STC; coeff. '+rtItNumber(coefficient,3)+' %/°C; T cella minima '+rtItNumber(tmin,1)+' °C). Verificare limite inverter e isolamento.';
  if(Number.isFinite(iscDesign))suggestions.isc='Isc STC '+rtItNumber(isc,3)+' A × fattore dichiarato '+rtItNumber(factor,3)+' = '+rtItNumber(iscDesign,3)+' A per stringa; verificare criteri e portata.';
+ const prefix='DATI RECUPERATI — VERIFICA DA COMPLETARE: ';
+ const routes=rtRouteRows();
+ const routeDescriptions=routes.map(x=>x.label+': '+(x.cable||'cavo da indicare')+', '+(x.section?x.section+' mm²':'sezione da indicare')+', '+(x.length?x.length+' m':'lunghezza da indicare')+' ('+(x.status==='si'?'tratta confermata dall’operatore':'tratta da confermare')+')');
+ if(routeDescriptions.length)suggestions.cableSizing=prefix+routeDescriptions.join('; ')+'. Verificare per ogni tratta posa, portata Iz, Ib, protezione, fattori correttivi e prescrizioni applicabili.';
+ const protection=rtProtectionRows();
+ if(protection.length)suggestions.protectionCoord=prefix+protection.map(x=>[x[0]+'/'+x[1],x[2],x[4],x[5]].filter(Boolean).join(' · ')).join('; ')+'. Mancano ancora verifica del cortocircuito, coordinamento, sezionamento, differenziali e SPD.';
+ const pe=state.vtPvBoardData?.sections?.PE||{};
+ const earthData=[state.earth?'Sistema '+state.earth:'',pe.sezione?'Conduttori PE: '+pe.sezione:'',pe.terra?'Collegamento: '+pe.terra:'',state.vtPvTerra||''].filter(Boolean);
+ if(earthData.length)suggestions.earthing=prefix+earthData.join(' · ')+'. Completare verifica protezione contro contatti indiretti, sezioni, equipotenzialità e collegamenti.';
+ const inv=state.vtPvBoardData?.sections?.INV||{};
+ const grid=[state.vtPvInverter?'Inverter: '+state.vtPvInverter:'',state.vtPvPotenzaInverter?'Potenza inverter: '+state.vtPvPotenzaInverter+' kW':'',state.vtPvRete?'Rete: '+state.vtPvRete:'',state.vtPvInterfaccia?'Interfaccia: '+state.vtPvInterfaccia:'',inv.ac?'Ingresso/uscita AC: '+inv.ac:''].filter(Boolean);
+ if(grid.length)suggestions.gridInterface=prefix+grid.join(' · ')+'. Verificare configurazione CEI 0-21, protezioni e documentazione di connessione.';
+ const dropReadings=drops.filter(x=>Number.isFinite(x.delta));
+ if(dropReadings.length)suggestions.voltageDrop=prefix+dropReadings.map(x=>x.label+': '+rtItNumber(x.delta,2)+' V ('+rtItNumber(x.percent,2)+'%)').join('; ')+'. Stima resistiva DC, NON verifica completa: verificare condizioni di calcolo, tutte le tratte e i limiti applicabili.';
  return {c,suggestions,vocCold,iscDesign,drops};
 }
 
@@ -237,6 +254,8 @@ function rtIssues(){
   ['cableSizing','Verifica dimensionamento e portata dei cavi'],
   ['protectionCoord','Coordinamento delle protezioni'],['earthing','Verifica di terra ed equipotenzialità'],['gridInterface','Interfaccia / collegamento rete']]){
   if(!String(r[k]||'').trim())a.push(v);
+  else if(String(r[k]).startsWith('DATI RECUPERATI — VERIFICA DA COMPLETARE: '))
+   a.push(v+': dati recuperati, verifica tecnica ancora da completare');
  }
  if(state.installationType==='Fotovoltaico'){
   for(const [k,v] of [['maxVoc','Tensione massima a freddo calcolata'],['isc','Corrente di progetto delle stringhe']]){
@@ -278,7 +297,7 @@ function projectRTEditor(){
  +'<div class="grid">'+area('description','Descrizione dell’intervento e campo di applicazione')+area('siteConditions','Condizioni ambientali, ubicazione e vincoli di posa')+'</div>'
  +rtAutoEditor()
  +'<h3>Verifiche progettuali e calcoli da documentare</h3>'
- +'<p class="muted">Il progetto recupera tratte, materiali e apparecchi già registrati. I campi seguenti rimangono dedicati alle verifiche progettuali e ai calcoli effettivamente verificati dal redattore.</p>'
+ +'<p class="muted">I campi vuoti mostrano ora le informazioni già registrate nella pratica. I testi che iniziano con <b>DATI RECUPERATI — VERIFICA DA COMPLETARE</b> sono proposte documentali, non attestazioni di conformità: completali con la verifica tecnica effettiva. Finché rimangono tali, il progetto sarà indicato come <b>BOZZA</b>.</p>'
  +'<div class="grid">'+input('maxVoc','Tensione massima a freddo del campo FV (V DC)','text','Valore calcolato e condizioni di temperatura')
  +input('isc','Corrente di progetto delle stringhe (A)','text','Valore e criterio ricavati dalla scheda')
  +input('voltageDrop','Caduta di tensione verificata','text','Tratta, lunghezza, corrente, ΔV%')+'</div>'
