@@ -105,6 +105,198 @@ function toggleDesignerRoleFields(){
   const name=document.getElementById('designerName');
   if(!professional && name && !name.value.trim())name.value=state.technician||'';
 }
+
+/* VT PROGETTO RT v1.9.26 – elaborati ricavati dai dati, verifiche progettuali manuali.
+   Nessuna attestazione automatica di competenza professionale o di conformità tecnica. */
+const VT_RT_FIELDS=['title','revision','date','basis','norms','description','siteConditions','maxVoc','isc','voltageDrop','cableSizing','protectionCoord','earthing','gridInterface','notes'];
+function projectRTStore(){
+ if(!state.vtProjectRT||typeof state.vtProjectRT!=='object')state.vtProjectRT={};
+ return state.vtProjectRT;
+}
+function rtFieldVal(k){
+ const r=projectRTStore();
+ if(Object.prototype.hasOwnProperty.call(r,k))return String(r[k]??'');
+ if(k==='title')return state.installationType==='Fotovoltaico'?'Progetto impianto fotovoltaico e sistema di accumulo':'Elaborato tecnico impianto elettrico';
+ if(k==='description')return state.workDescription||'';
+ if(k==='norms')return state.vtNormaRiferimento||state.technicalStandard||'';
+ if(k==='siteConditions')return state.vtPvUbicazione||'';
+ return '';
+}
+function rtDesigner(){
+ const name=String(state.technician||'').trim().toLocaleUpperCase('it-IT');
+ return (state.designers||[]).find(d=>d.role==='responsabile_tecnico'&&String(d.name||'').trim().toLocaleUpperCase('it-IT')===name);
+}
+function rtIssues(){
+ const r=projectRTStore(),a=[];
+ if(!String(state.technician||'').trim())a.push('Responsabile tecnico non indicato nella pratica');
+ if(!rtDesigner())a.push('Registrare il responsabile tecnico nella sezione Redattori del progetto');
+ for(const [k,v] of [['revision','Revisione del progetto'],['date','Data del progetto'],['basis','Verifica dei presupposti dell’art. 5 D.M. 37/2008'],
+  ['norms','Norme tecniche applicabili'],['cableSizing','Verifica dimensionamento e portata dei cavi'],
+  ['protectionCoord','Coordinamento delle protezioni'],['earthing','Verifica di terra ed equipotenzialità'],['gridInterface','Interfaccia / collegamento rete']]){
+  if(!String(r[k]||'').trim())a.push(v);
+ }
+ if(!r.reviewed)a.push('Conferma finale di verifica del responsabile tecnico');
+ return a;
+}
+function rtReviewChanged(){
+ const e=document.getElementById('vt-rt-reviewed');
+ if(e)e.checked=false;
+}
+function projectRTEditor(){
+ const r=projectRTStore();
+ const input=(key,label,type='text',placeholder='')=>'<label>'+esc(label)+'<input type="'+type+'" id="vt-rt-'+key+'" value="'+escAttr(rtFieldVal(key))+'" placeholder="'+escAttr(placeholder)+'" oninput="rtReviewChanged()"></label>';
+ const area=(key,label,placeholder='')=>'<label>'+esc(label)+'<textarea id="vt-rt-'+key+'" rows="3" oninput="rtReviewChanged()" placeholder="'+escAttr(placeholder)+'">'+esc(rtFieldVal(key))+'</textarea></label>';
+ const issues=rtIssues();
+ return '<div class="card" id="vt-project-rt">'
+ +'<h2>Genera progetto del responsabile tecnico</h2>'
+ +'<p class="muted">Crea un PDF autonomo con frontespizio, relazione, schema unifilare e verifiche progettuali. Il documento può essere redatto dal responsabile tecnico <b>solo quando la legge lo consente</b>. Non viene attestata automaticamente la competenza o la conformità.</p>'
+ +'<div class="grid">'+input('title','Titolo del progetto')+input('revision','Revisione (es. Rev. 01)')+input('date','Data progetto','date')+'</div>'
+ +'<div class="grid">'+area('basis','Motivo per cui è ammessa la redazione da parte del responsabile tecnico (verifica art. 5)','Specificare il criterio e i dati verificati; non basta indicare soltanto la potenza del contatore.')
+ +area('norms','Norme tecniche applicabili e riferimenti verificati')+'</div>'
+ +'<div class="grid">'+area('description','Descrizione dell’intervento e campo di applicazione')+area('siteConditions','Condizioni ambientali, ubicazione e vincoli di posa')+'</div>'
+ +'<h3>Verifiche progettuali e calcoli da documentare</h3>'
+ +'<p class="muted">Il generatore calcola solo il totale Wp dei moduli e, quando i dati ci sono, il rapporto DC/AC e la coerenza numerica delle stringhe. Gli altri dati vanno riportati dai calcoli o dalle schede tecniche effettivamente verificati.</p>'
+ +'<div class="grid">'+input('maxVoc','Tensione massima a freddo del campo FV (V DC)','text','Valore calcolato e condizioni di temperatura')
+ +input('isc','Corrente di progetto delle stringhe (A)','text','Valore e criterio ricavati dalla scheda')
+ +input('voltageDrop','Caduta di tensione verificata','text','Tratta, lunghezza, corrente, ΔV%')+'</div>'
+ +'<div class="grid">'+area('cableSizing','Dimensionamento, posa e portata dei cavi','Sezioni, metodo di posa, corrente di progetto e portata verificata')
+ +area('protectionCoord','Coordinamento protezioni, sezionamento, SPD e cortocircuito','Caratteristiche nominali, corrente di guasto, criteri di scelta')+'</div>'
+ +'<div class="grid">'+area('earthing','Terra, PE ed equipotenzialità','Sistema TT/TN, conduttori PE, verifica protezione e condizioni applicabili')
+ +area('gridInterface','Connessione alla rete e interfaccia','Schema, modalità connessione, inverter, protezione di interfaccia e requisiti applicabili')+'</div>'
+ +area('notes','Note, verifiche ulteriori e documenti di supporto (facoltativo)')
+ +'<label><input id="vt-rt-reviewed" type="checkbox" '+(r.reviewed?'checked':'')+'> Confermo di aver verificato personalmente l’applicabilità della firma del responsabile tecnico e i dati progettuali riportati. Questa selezione non costituisce una firma.</label>'
+ +'<p class="muted">'+(issues.length?'<b>Per una versione da sottoscrivere, completare:</b> '+issues.map(esc).join('; '):'Dati dichiarativi registrati: eseguire comunque la revisione e apporre la firma al documento.')+'</p>'
+ +'<div class="actions"><button type="button" onclick="saveProjectRT(true)">Salva dati progetto</button><button type="button" onclick="printProjectRT()">Genera progetto PDF</button></div>'
+ +'<p class="muted">Dopo il controllo, salva il PDF, sottoscrivilo e caricalo nella sezione <b>Allegati</b> della pratica. Il PDF non viene caricato automaticamente; nessun valore di prova viene generato.</p></div>';
+}
+function saveProjectRT(show=true){
+ const p=projectRTStore();
+ for(const key of VT_RT_FIELDS){
+  const node=document.getElementById('vt-rt-'+key);
+  if(!node){if(show)alert('Apri la sezione Progettisti e progetti.');return false;}
+  p[key]=node.value.trim();
+ }
+ p.reviewed=!!document.getElementById('vt-rt-reviewed')?.checked;
+ save(false);
+ if(show)render();
+ return true;
+}
+function rtLine(label,value){
+ return [label,String(value??'').trim()||'Da verificare'];
+}
+function rtNumber(raw){
+ const s=String(raw??'').replace(',','.').trim();
+ return /^\d+(?:\.\d+)?$/.test(s)?Number(s):NaN;
+}
+function rtItNumber(v,digits=3){
+ return Number.isFinite(v)?v.toLocaleString('it-IT',{maximumFractionDigits:digits}):'Da verificare';
+}
+function rtCalc(){
+ const n=rtNumber(state.vtPvNmoduli),wp=rtNumber(state.vtPvWpModulo),inv=rtNumber(state.vtPvPotenzaInverter);
+ const pKw=Number.isFinite(n)&&n>0&&Number.isFinite(wp)&&wp>0?n*wp/1000:NaN;
+ const s=String(state.vtPvStringhe||'').match(/(\d+)\s*STRINGHE?\s*(?:DA|DI)\s*(\d+)\s*MODULI/i);
+ const strings=s?Number(s[1]):NaN,per=s?Number(s[2]):NaN;
+ const consistent=Number.isFinite(strings)&&Number.isFinite(per)&&Number.isFinite(n)?strings*per===n:null;
+ return {n,wp,inv,pKw,strings,per,consistent,ratio:Number.isFinite(pKw)&&Number.isFinite(inv)&&inv>0?pKw/inv:NaN};
+}
+function rtSummaryPage(){
+ const p=projectRTStore(),issues=rtIssues(),date=p.date?/^\d{4}-\d{2}-\d{2}$/.test(p.date)?p.date.split('-').reverse().join('/'):p.date:'Da indicare';
+ const title=p.title||rtFieldVal('title'),pv=state.installationType==='Fotovoltaico';
+ const details=[
+  rtLine('Pratica',state.practiceNo),rtLine('Committente',state.client),
+  rtLine('Luogo installazione',[state.address,state.city,state.province].filter(Boolean).join(', ')),
+  rtLine('Intervento',p.description||state.workDescription||state.work),
+  rtLine('Tipo impianto',state.installationType||'Impianto elettrico'),
+  rtLine('Responsabile tecnico',state.technician),
+  rtLine('Impresa',state.company||'VIMER TEK S.R.L.S.'),
+  rtLine('Revisione',p.revision),rtLine('Data elaborato',date),
+  rtLine('Riferimento tavola as-built',state.vtSchemaRif)
+ ];
+ return '<section class="print-section vt-rt-page vt-rt-front">'
+ +'<img class="vt-rt-brand" src="assets/logo-vimertek.png" alt="Logo originale Vimer Tek">'
+ +'<div class="vt-rt-kicker">ELABORATO TECNICO · D.M. 37/2008 · ART. 5</div>'
+ +'<h1>PROGETTO DELL’IMPIANTO '+(pv?'FOTOVOLTAICO':'ELETTRICO')+'</h1>'
+ +'<h2>'+esc(title)+'</h2>'
+ +'<p class="vt-rt-status">'+(issues.length?'BOZZA — VERIFICHE PROGETTUALI DA COMPLETARE':'ELABORATO DA SOTTOSCRIVERE — SOGGETTO LEGITTIMATO DA VERIFICARE')+'</p>'
+ +printableTable(['Dati identificativi','Valori riportati in pratica'],details)
+ +'<p>Redattore indicato: <b>'+esc(state.technician||'Da indicare')+'</b> — responsabile tecnico dell’impresa (nei soli casi di competenza previsti dall’art. 5 del D.M. 37/2008).</p>'
+ +'<p class="vt-rt-small">Questo documento è generato dai dati inseriti nella pratica. L’elaborazione non verifica autonomamente la correttezza dei calcoli, l’idoneità normativa né la competenza del firmatario. Sono necessarie le verifiche tecniche e la sottoscrizione.</p>'
+ +'</section>';
+}
+function rtTechnicalPage(){
+ const p=projectRTStore(),pv=state.installationType==='Fotovoltaico';
+ const dev=(state.vtDevices||[]).filter(d=>!d.category||d.category===state.installationType);
+ const rows=dev.map(d=>[d.type||'', [d.brand,d.model].filter(Boolean).join(' / '),d.qty||'',d.area||'']);
+ const board=(state.vtQuadroDevices||[]).filter(d=>!d.category||d.category===(pv?'FV':'ELETTRICO'));
+ const prot=board.map(d=>[d.board||'',d.branch||'',d.tag||'',[d.brand,d.model,d.poles,d.rated,d.delta?'IΔn '+d.delta:'',d.uc?'Uc '+d.uc:''].filter(Boolean).join(' · ')]);
+ const plant=pv?[
+  rtLine('Moduli',[(state.vtPvNmoduli||'—')+' × '+(state.vtPvWpModulo||'—')+' Wp',state.vtPvModuli].filter(Boolean).join(' · ')),
+  rtLine('Stringhe / MPPT',state.vtPvStringhe),
+  rtLine('Inverter',[(state.vtPvInverter||''),state.vtPvPotenzaInverter?state.vtPvPotenzaInverter+' kW':''].filter(Boolean).join(' · ')),
+  rtLine('Accumulo',[(state.vtPvAccumulo||''),state.vtPvAccumuloKwh?state.vtPvAccumuloKwh+' kWh':''].filter(Boolean).join(' · ')),
+  rtLine('Quadro DC / conduttori',state.vtPvDc),
+  rtLine('Quadro AC / conduttori',state.vtPvAc),
+  rtLine('Rete / interfaccia',state.vtPvRete),
+  rtLine('Terra ed equipotenzialità',state.vtPvTerra)
+ ]:[
+  rtLine('Sistema di distribuzione',[state.phase,state.voltage,state.earth].filter(Boolean).join(' · ')),
+  rtLine('Potenza',state.power?state.power+' kW':''),
+  rtLine('Circuiti presenti',(state.circuits||[]).map(d=>d.name).join(' · '))
+ ];
+ return '<section class="print-section vt-rt-page vt-rt-rel">'
+ +'<div class="vt-rt-kicker">VIMER TEK · '+esc(state.practiceNo||'')+' · RELAZIONE TECNICA</div>'
+ +'<h2>1. Relazione descrittiva e criteri di progetto</h2>'
+ +'<p><b>Oggetto:</b> '+esc(p.description||state.workDescription||'Da verificare')+'</p>'
+ +'<p><b>Condizioni ambientali e posa:</b> '+esc(p.siteConditions||'Da verificare')+'</p>'
+ +'<p><b>Norme dichiarate applicabili:</b> '+esc(p.norms||'Da verificare')+'</p>'
+ +'<p><b>Valutazione della competenza del redattore ai sensi dell’art. 5:</b> '+esc(p.basis||'Da verificare')+'</p>'
+ +'<h3>Configurazione dell’impianto</h3>'+printableTable(['Parametro','Dato dichiarato'],plant)
+ +'<h3>Componenti principali</h3>'+ (rows.length?printableTable(['Componente','Marca / modello','Qtà','Ubicazione'],rows):'<p>Distinta componenti non registrata.</p>')
+ +'<h3>Protezioni e quadri registrati</h3>'+(prot.length?printableTable(['Quadro','Ramo','Sigla','Caratteristiche dichiarate'],prot):'<p>Dettaglio protezioni non registrato.</p>')
+ +'<p class="vt-rt-small">Verificare la corrispondenza tra quanto elencato, i prodotti effettivi e lo schema unifilare. Le caratteristiche riportate derivano dai dati caricati nell’app.</p>'
+ +'</section>';
+}
+function rtVerificationPage(){
+ const p=projectRTStore(),c=rtCalc(),pv=state.installationType==='Fotovoltaico',issues=rtIssues();
+ const values=pv?[
+  rtLine('Potenza campo FV',Number.isFinite(c.pKw)?rtItNumber(c.n,0)+' moduli × '+rtItNumber(c.wp,0)+' Wp = '+rtItNumber(c.pKw)+' kWp':'Dati modulo/potenza insufficienti'),
+  rtLine('Stringhe',Number.isFinite(c.strings)?c.strings+' stringhe × '+c.per+' moduli = '+(c.strings*c.per)+' moduli'+(c.consistent===false?' — ATTENZIONE: diverso dal totale dichiarato':''):'Configurazione non interpretabile automaticamente'),
+  rtLine('Rapporto potenza DC / AC',Number.isFinite(c.ratio)?rtItNumber(c.pKw)+' kWp / '+rtItNumber(c.inv)+' kW = '+rtItNumber(c.ratio,2)+' (solo rapporto matematico)':'Da verificare'),
+  rtLine('Accumulo dichiarato',state.vtPvAccumuloKwh?state.vtPvAccumuloKwh+' kWh':'Da verificare'),
+  rtLine('Voc massima a freddo',p.maxVoc||'Da verificare con dati di targa e temperatura di progetto'),
+  rtLine('Corrente di progetto stringhe',p.isc||'Da verificare con dati di targa e condizioni progettuali'),
+  rtLine('Caduta di tensione',p.voltageDrop||'Da verificare')
+ ]:[
+  rtLine('Potenza dichiarata',state.power?state.power+' kW':'Da verificare'),
+  rtLine('Caduta di tensione',p.voltageDrop||'Da verificare')
+ ];
+ const checks=[
+  rtLine('Sezioni, posa e portata dei cavi',p.cableSizing),
+  rtLine('Protezioni, cortocircuito e coordinamento',p.protectionCoord),
+  rtLine('Terra, PE ed equipotenzialità',p.earthing),
+  rtLine('Connessione / protezione di interfaccia',p.gridInterface),
+  rtLine('Note di progetto',p.notes||'Nessuna nota aggiuntiva')
+ ];
+ return '<section class="print-section vt-rt-page vt-rt-checks">'
+ +'<div class="vt-rt-kicker">VIMER TEK · '+esc(state.practiceNo||'')+' · VERIFICHE PROGETTUALI</div>'
+ +'<h2>2. Dimensionamenti e verifiche tecniche</h2>'
+ +'<p class="vt-rt-small">I conteggi di potenza e del numero moduli sono aritmetici. Non costituiscono verifiche di Voc, Isc, Icc, portata, caduta di tensione, scelta dei dispositivi o conformità alla CEI 0-21.</p>'
+ +printableTable(['Calcolo / dato','Risultato o riferimento'],values)
+ +'<h3>Verifiche e criteri documentati dal redattore</h3>'
+ +printableTable(['Verifica','Riscontro / criterio'],checks)
+ +(issues.length?'<p class="vt-rt-warn"><b>DOCUMENTO IN BOZZA — Dati/conferme mancanti:</b> '+issues.map(esc).join('; ')+'</p>':'<p class="vt-rt-small">Dati e criteri registrati dal redattore. La rispondenza tecnica e la competenza di firma devono comunque essere verificate prima della sottoscrizione.</p>')
+ +'<div class="vt-rt-sign"><div><b>Luogo e data</b><p>'+esc(state.dicoPlace||state.city||'Da indicare')+' · '+esc(p.date||'Da indicare')+'</p></div>'
+ +'<div><b>IL RESPONSABILE TECNICO</b><p>'+esc(state.technician||'Da indicare')+'</p><p class="vt-rt-sign-line">Firma __________________________</p><p>Timbro dell’impresa (ove previsto)</p></div></div>'
+ +'<p class="vt-rt-small">Elaborato da firmare e conservare in allegato alla Di.Co. Non sostituisce il progetto di un professionista iscritto all’albo nei casi nei quali la legge lo richiede.</p>'
+ +'</section>';
+}
+function printProjectRT(){
+ if(!saveProjectRT(false))return;
+ const issue=rtIssues();
+ if(issue.length&&!confirm('Il progetto contiene ancora dati o verifiche mancanti e sarà marcato BOZZA.\n\n• '+issue.join('\n• ')+'\n\nGenerare comunque una bozza per revisione?'))return;
+ return printDocuments(['vt-rt-cover','vt-rt-relation','unifilar','vt-rt-checks']);
+}
+
 function projectSection(){
   projectStore();
   const designers=state.designers, projects=state.projects;
@@ -153,7 +345,7 @@ function projectSection(){
     <p class='muted'>I file selezionati qui sono registrati <b>solo per nome</b>: per includere il documento originale nel fascicolo devi caricarlo in <b>Allegati</b>. Registrare un titolo non costituisce un progetto sottoscritto.</p>
     ${printableTable(['Progetto','Redattore','Qualifica','Revisione','Data','File registrati'],projects.map(p=>[p.title,p.designer,p.designerRole||designerRoleLabel(designers.find(d=>d.name===p.designer)),p.revision,p.date,(p.files||[]).join(', ')]))}
     <div class='actions'>${projects.map((p,i)=>`<button class='secondary' onclick='deleteProject(${i})'>Rimuovi ${esc(p.title)}</button>`).join('')}</div>
-  </div>`;
+  </div>${projectRTEditor()}`;
 }
 function addDesigner(){
   projectStore();
@@ -549,7 +741,7 @@ function unifilar(){
 
 const PRINT_SECTIONS=[['cover','Copertina e indice (pagina 2)'],['declaration','Dichiarazione / scheda dati'],['ministerial','Di.Co. · Allegato I D.M. 37/2008'],['materials','Relazione materiali'],['circuits','Quadri e circuiti'],['unifilar','Schema unifilare'],['verification','Rapporto verifiche'],['projects','Progettisti e progetti'],['attachments','Allegati originali (file PDF e immagini)']];
 function availablePrintSections(){return PRINT_SECTIONS.filter(([id])=>id!=='ministerial'||state.doc==='Di.Co.').filter(([id])=>id!=='projects'||hasProjectData()).filter(([id])=>id!=='attachments'||attachmentMeta().length>0)}
-function fascicolo(){return `<div class='card'><h2>Stampa fascicolo tecnico · v1.9.25</h2><p class='muted'>Stampa A4 del fascicolo o dei singoli documenti. Le sezioni vuote non vengono stampate. Gli allegati originali (PDF e immagini) sono aggiunti come pagine, non come elenco di nomi.</p><h3>Modalità di stampa</h3><div class='actions'><button type='button' onclick='printSintetica()'>Di.Co. sintetica</button><button type='button' class='secondary' onclick='printFascicolo()'>Fascicolo tecnico completo</button><button type='button' class='secondary' onclick='printSelected()'>Stampa personalizzata</button></div><p class='muted'>La Di.Co. sintetica include copertina Vimer Tek, modello ministeriale, relazione tecnica e materiali compatta, schema unifilare e allegati originali, senza indice né tabelle delle misure. Le verifiche rimangono obbligatorie quando applicabili, registrate nella pratica e stampabili separatamente tramite il fascicolo completo o la stampa personalizzata.</p><h3>Documenti da stampare (modalità personalizzata)</h3><div class='print-options'>${availablePrintSections().map(([id,title])=>`<label class='print-option'><input type='checkbox' data-print-section='${id}' ${id==='cover'?'':'checked'}> ${esc(title)}</label>`).join('')}</div>${!attachmentMeta().length?'<p class=muted>Non ci sono allegati originali da stampare: carica PDF o immagini nella sezione Allegati. I vecchi nomi da soli non bastano.</p>':''}<p class='muted'>Il modello Allegato I si stampa soltanto quando i dati e le verifiche richiesti sono stati confermati. Restano necessarie le firme e la documentazione tecnica effettiva. La copertina non è stata modificata.</p></div><div class='card'><h3>Anteprima copertina</h3><div class='cover'><img src='assets/logo-vimertek.png' alt='Vimer Tek'><h2>FASCICOLO TECNICO IMPIANTO ELETTRICO</h2><h3>${esc(state.doc)}</h3><div>${esc(state.practiceNo)}</div><div class='box'><b>Cliente:</b> ${esc(state.client||'Da compilare')}<br><b>Ubicazione:</b> ${esc([state.address,state.city,state.province].filter(Boolean).join(', ')||'Da compilare')}<br><b>Intervento:</b> ${esc(state.work)}<br><b>Impresa:</b> ${esc(state.company||'Da compilare')}<br><b>Responsabile tecnico:</b> ${esc(state.technician||'Da compilare')}</div></div></div>`}
+function fascicolo(){return `<div class='card'><h2>Stampa fascicolo tecnico · v1.9.26</h2><p class='muted'>Stampa A4 del fascicolo o dei singoli documenti. Le sezioni vuote non vengono stampate. Gli allegati originali (PDF e immagini) sono aggiunti come pagine, non come elenco di nomi.</p><h3>Modalità di stampa</h3><div class='actions'><button type='button' onclick='printSintetica()'>Di.Co. sintetica</button><button type='button' class='secondary' onclick='printFascicolo()'>Fascicolo tecnico completo</button><button type='button' class='secondary' onclick='printSelected()'>Stampa personalizzata</button></div><p class='muted'>La Di.Co. sintetica include copertina Vimer Tek, modello ministeriale, relazione tecnica e materiali compatta, schema unifilare e allegati originali, senza indice né tabelle delle misure. Le verifiche rimangono obbligatorie quando applicabili, registrate nella pratica e stampabili separatamente tramite il fascicolo completo o la stampa personalizzata.</p><h3>Documenti da stampare (modalità personalizzata)</h3><div class='print-options'>${availablePrintSections().map(([id,title])=>`<label class='print-option'><input type='checkbox' data-print-section='${id}' ${id==='cover'?'':'checked'}> ${esc(title)}</label>`).join('')}</div>${!attachmentMeta().length?'<p class=muted>Non ci sono allegati originali da stampare: carica PDF o immagini nella sezione Allegati. I vecchi nomi da soli non bastano.</p>':''}<p class='muted'>Il modello Allegato I si stampa soltanto quando i dati e le verifiche richiesti sono stati confermati. Restano necessarie le firme e la documentazione tecnica effettiva. La copertina non è stata modificata.</p></div><div class='card'><h3>Anteprima copertina</h3><div class='cover'><img src='assets/logo-vimertek.png' alt='Vimer Tek'><h2>FASCICOLO TECNICO IMPIANTO ELETTRICO</h2><h3>${esc(state.doc)}</h3><div>${esc(state.practiceNo)}</div><div class='box'><b>Cliente:</b> ${esc(state.client||'Da compilare')}<br><b>Ubicazione:</b> ${esc([state.address,state.city,state.province].filter(Boolean).join(', ')||'Da compilare')}<br><b>Intervento:</b> ${esc(state.work)}<br><b>Impresa:</b> ${esc(state.company||'Da compilare')}<br><b>Responsabile tecnico:</b> ${esc(state.technician||'Da compilare')}</div></div></div>`}
 function printFascicolo(){printDocuments(availablePrintSections().map(x=>x[0]))}
 function printSelected(){const ids=[...document.querySelectorAll('[data-print-section]:checked')].map(x=>x.dataset.printSection);if(!ids.length){alert('Seleziona almeno un documento.');return}printDocuments(ids)}
 
@@ -640,7 +832,7 @@ function printSintetica(){
 
 function isNotApplicable(value){return typeof value==='string' && /^non applicabile$/i.test(value.trim())}
 function printableTable(headers,rows){rows=rows.filter(row=>!row.some(value=>isNotApplicable(value)));return `<table><thead><tr>${headers.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(row=>`<tr>${row.map(x=>`<td>${esc(x??'')}</td>`).join('')}</tr>`).join(''):`<tr><td colspan='${headers.length}'>Nessun dato inserito</td></tr>`}</tbody></table>`}
-function printPart(id){if(id==='vt-compact-cover'){const full=printPart('cover');const at=full.indexOf('<section class="print-page index-page">');if(at<0)throw new Error('Impossibile separare la copertina dall’indice.');return full.slice(0,at);}if(id==='vt-compact-tech')return compactTechnicalPrint();if(id==='vt-compact-tests')return compactTestPrint();const v=verifyStore(),loc=[state.address,state.city,state.province].filter(Boolean).join(', ');const entry=(label,value)=>`<p><strong>${esc(label)}:</strong> ${esc(value||'Da compilare')}</p>`;
+function printPart(id){if(id==='vt-rt-cover')return rtSummaryPage();if(id==='vt-rt-relation')return rtTechnicalPage();if(id==='vt-rt-checks')return rtVerificationPage();if(id==='vt-compact-cover'){const full=printPart('cover');const at=full.indexOf('<section class="print-page index-page">');if(at<0)throw new Error('Impossibile separare la copertina dall’indice.');return full.slice(0,at);}if(id==='vt-compact-tech')return compactTechnicalPrint();if(id==='vt-compact-tests')return compactTestPrint();const v=verifyStore(),loc=[state.address,state.city,state.province].filter(Boolean).join(', ');const entry=(label,value)=>`<p><strong>${esc(label)}:</strong> ${esc(value||'Da compilare')}</p>`;
 if(id==='cover'){
 const designer=(state.designers||[])[0];
 const val=(x)=>esc(x||'Da compilare');
@@ -794,6 +986,7 @@ const html=`<!doctype html><html lang='it'><head><meta charset='utf-8'><title>${
 @page copertina {size:A4;margin:0;@bottom-center {content:none;border:0}@bottom-left {content:none;border:0}@bottom-right {content:none;border:0}}
 @page indice {size:A4;margin:17mm 15mm 20mm;@bottom-center {content:none;border:0}@bottom-left {content:none;border:0}@bottom-right {content:none;border:0}}
 @page ministeriale {size:A4;margin:17mm 15mm 19mm;@bottom-center {content:none;border:0}@bottom-left {content:none;border:0}@bottom-right {content:none;border:0}}
+@page progettoRT {size:A4;margin:16mm 15mm 18mm;@bottom-center {content:none;border:0}@bottom-left {content:none;border:0}@bottom-right {content:none;border:0}}
 @page fvA3 {size:A3 landscape;margin:12mm 15mm 32mm;}
 @page allegatoOrizzontale {size:A3 landscape;margin:10mm 12mm 26mm;}
 @media print{.print-section.vt-fv-a3{page:fvA3!important;padding:0!important;margin:0!important;break-before:page!important;break-inside:avoid!important}.vt-fv-a3 .vt-unifilar-sheet-svg{width:100%;max-width:390mm!important}.vt-fv-a3 svg{width:100%;height:auto;max-height:244mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
@@ -879,6 +1072,25 @@ const html=`<!doctype html><html lang='it'><head><meta charset='utf-8'><title>${
  .vt-compact-kicker{color:#39495b;font-size:8pt;border-bottom:1px solid #dfe3e8;padding-bottom:1mm}
  .vt-compact-note{font-size:7.3pt!important;color:#374558}
 }
+/* Generatore autonomo del progetto RT: spazi firma esclusivamente nella pagina verifiche. */
+@media print{
+ .vt-rt-page{page:progettoRT!important;padding:0!important;break-before:page!important;}
+ .vt-rt-page h1{font-size:23pt;margin:5mm 0!important;}
+ .vt-rt-page h2{font-size:14pt;margin:4mm 0 3mm!important;}
+ .vt-rt-page h3{font-size:10pt;margin:3mm 0 2mm!important;}
+ .vt-rt-page p{margin:2.5mm 0!important;font-size:9pt;}
+ .vt-rt-page table{margin:3mm 0!important;font-size:8pt;line-height:1.24}
+ .vt-rt-page th,.vt-rt-page td{padding:1.8mm 2mm!important}
+}
+.vt-rt-brand{width:63mm;max-height:28mm;object-fit:contain;object-position:left center;display:block;margin:5mm 0 9mm}
+.vt-rt-kicker{font-size:9pt;color:#536477;border-bottom:2px solid #d61121;padding-bottom:3mm;letter-spacing:.3px}
+.vt-rt-front h1{font-weight:800;letter-spacing:-.3px}
+.vt-rt-status{border-left:3px solid #b91c1c;padding:3mm 4mm;background:#f6f7f9;font-weight:700}
+.vt-rt-small{color:#485668;font-size:8pt!important}
+.vt-rt-warn{border:1px solid #cc9f72;background:#fff9ed;padding:3mm}
+.vt-rt-sign{display:grid;grid-template-columns:1fr 1fr;gap:12mm;margin-top:8mm;break-inside:avoid}
+.vt-rt-sign>div{border:1px solid #aeb8c2;padding:4mm;min-height:31mm}
+.vt-rt-sign-line{margin-top:8mm!important}
 /* Allegato I definitivo: firme separate e blocchi indivisibili. */
 .vt-dico-law{text-align:right;font-size:8.5pt;color:#425368}
 .vt-allegato-1{font-size:9.25pt!important;line-height:1.27!important}
