@@ -126,6 +126,58 @@ function rtDesigner(){
  const name=String(state.technician||'').trim().toLocaleUpperCase('it-IT');
  return (state.designers||[]).find(d=>d.role==='responsabile_tecnico'&&String(d.name||'').trim().toLocaleUpperCase('it-IT')===name);
 }
+
+/* Progetto RT: dati FV da pratica e grandezze calcolate solo con input sufficienti. */
+const RT_AUTO_FIELDS=['vocStcV','vocTempPct','minCellTempC','iscStcA','iscDesignFactor','vmpStcV','impStcA','cableMaterial','conductorTempC'];
+const RT_ROUTE_NAMES={st1dc:'FV1 → QDC',st2dc:'FV2 → QDC',dc1inv:'QDC ST1 → inverter',dc2inv:'QDC ST2 → inverter',invac:'Inverter → QAC',acgrid:'QAC → punto di rete',batinv:'Batterie → inverter'};
+function rtRouteRows(){
+ const routes=state.vtPvBoardData?.routes||{};
+ return Object.entries(RT_ROUTE_NAMES).map(([id,label])=>{
+  const x=routes[id]||{};
+  return {id,label,status:String(x.status||'').trim(),cable:String(x.cable||'').trim(),
+   section:String(x.section||'').trim(),length:String(x.length||'').trim(),note:String(x.note||'').trim()};
+ }).filter(x=>x.status!=='no'&&[x.status,x.cable,x.section,x.length,x.note].some(Boolean));
+}
+function rtProtectionRows(){
+ return (state.vtQuadroDevices||[]).filter(d=>d&&(!d.category||d.category===(state.installationType==='Fotovoltaico'?'FV':'ELETTRICO'))).map(d=>[
+ d.board||'',d.branch||'',d.tag||'',d.type||'',[d.brand,d.model].filter(Boolean).join(' '),
+ [d.poles,d.rated,d.curve,d.breaking,d.delta?'IΔn '+d.delta:'',d.spdClass,d.uc?'Uc '+d.uc:'',d.voltage].filter(Boolean).join(' · ')
+ ]);
+}
+function rtProjectFingerprint(){
+ const p=projectRTStore();
+ return JSON.stringify({technician:state.technician,doc:state.doc,installationType:state.installationType,
+  fv:[state.vtPvNmoduli,state.vtPvWpModulo,state.vtPvStringhe,state.vtPvInverter,state.vtPvPotenzaInverter,state.vtPvAccumulo,state.vtPvAccumuloKwh,state.vtPvUbicazione,state.vtPvInterfaccia,state.vtPvRete,state.vtPvTerra],
+  boards:state.vtPvBoardData||{},devices:state.vtQuadroDevices||[],parameters:RT_AUTO_FIELDS.map(k=>p[k]||'')});
+}
+function rtAutoInfo(){
+ const p=projectRTStore(),c=rtCalc(),n=c.per;
+ const get=k=>rtNumber(p[k]);
+ const voc=get('vocStcV'),coefficient=get('vocTempPct'),tmin=get('minCellTempC');
+ const isc=get('iscStcA'),factor=get('iscDesignFactor');
+ const vmp=get('vmpStcV'),imp=get('impStcA'),temp=get('conductorTempC');
+ const vocOk=Number.isFinite(n)&&n>0&&Number.isFinite(voc)&&voc>0&&Number.isFinite(coefficient)&&coefficient<0&&coefficient> -1&&Number.isFinite(tmin)&&tmin>=-60&&tmin<=25;
+ const vocCold=vocOk?voc*n*(1+coefficient/100*(tmin-25)):NaN;
+ const iscDesign=Number.isFinite(isc)&&isc>0&&Number.isFinite(factor)&&factor>=1&&factor<=3?isc*factor:NaN;
+ const rho=p.cableMaterial==='Rame'?0.0175:p.cableMaterial==='Alluminio'?0.0282:NaN;
+ const alpha=p.cableMaterial==='Rame'?0.00393:p.cableMaterial==='Alluminio'?0.00403:NaN;
+ const dropInputs=Number.isFinite(rho)&&Number.isFinite(temp)&&temp>=-20&&temp<=120&&Number.isFinite(n)&&n>0&&Number.isFinite(vmp)&&vmp>0&&Number.isFinite(imp)&&imp>0;
+ const drops=rtRouteRows().filter(x=>['st1dc','st2dc','dc1inv','dc2inv'].includes(x.id)).map(x=>{
+  const len=rtNumber(x.length),area=rtNumber(x.section);
+  const ok=dropInputs&&x.status==='si'&&Number.isFinite(len)&&len>0&&Number.isFinite(area)&&area>0;
+  const delta=ok?2*len*imp*rho*(1+alpha*(temp-20))/area:NaN;
+  return {label:x.label,cable:x.cable,length:x.length,section:x.section,delta,percent:ok?100*delta/(n*vmp):NaN};
+ });
+ const suggestions={};
+ if(String(state.workDescription||'').trim())suggestions.description=String(state.workDescription).trim();
+ if(String(state.vtPvUbicazione||'').trim())suggestions.siteConditions=String(state.vtPvUbicazione).trim();
+ const norm=state.technicalStandard||state.vtV1910?.ministerial?.technicalStandard||'';
+ if(String(norm).trim())suggestions.norms=String(norm).trim();
+ if(Number.isFinite(vocCold))suggestions.maxVoc=rtItNumber(vocCold,2)+' V DC per stringa ('+n+' moduli × '+rtItNumber(voc,2)+' V STC; coeff. '+rtItNumber(coefficient,3)+' %/°C; T cella minima '+rtItNumber(tmin,1)+' °C). Verificare limite inverter e isolamento.';
+ if(Number.isFinite(iscDesign))suggestions.isc='Isc STC '+rtItNumber(isc,3)+' A × fattore dichiarato '+rtItNumber(factor,3)+' = '+rtItNumber(iscDesign,3)+' A per stringa; verificare criteri e portata.';
+ return {c,suggestions,vocCold,iscDesign,drops};
+}
+
 function rtIssues(){
  const r=projectRTStore(),a=[];
  if(!String(state.technician||'').trim())a.push('Responsabile tecnico non indicato nella pratica');
