@@ -50,7 +50,7 @@ const clean=v=>String(v??'').trim();
 const canonical=v=>clean(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const brandKey=v=>{const x=canonical(v);return x==='TRINA'?'TRINASOLAR':x==='VTECH'?'VTAC':x;};
 const typeIsFrutto=v=>/frutto|serie civile|presa dati|presa tv/i.test(v);
-const validSource=s=>{try{const u=new URL(clean(s));return u.protocol==='https:'&&u.hostname.includes('.')&&!u.username&&!u.password&&u.href.length<=1200;}catch(err){return false;}};
+const validSource=s=>{const v=clean(s);return v.length<=1200&&/^https:\/\/(?:[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.)+[a-z]{2,63}(?::443)?(?:[/?#][^\s]*)?$/i.test(v);};
 const match=(a,b)=>brandKey(a.brand)===brandKey(b.brand)&&canonical(a.model)===canonical(b.model);
 let draft={brand:'',model:'',type:'',qty:'1',area:'',specs:'',source:'',series:'',practice:'',selected:null,status:''};
 const practice=()=>String(state.practiceNo||'');
@@ -183,6 +183,7 @@ function ensureDeviceArray(){if(!Array.isArray(state.vtDevices))state.vtDevices=
 function add(){
  if(enforce())return alert('Pratica bloccata: apri una revisione modificabile prima di inserire materiali.');
  const d=read();if(!validEntry(d,false))return;
+ if(d.selected&&!match(d.selected,d))return alert('Hai cambiato marca o codice dopo la ricerca. Verifica nuovamente il modello prima di importarlo: non posso attribuirgli la scheda precedente.');
  const qty=Number(d.qty);
  const existing=[...(state.vtDevices||[]),...(state.vtGeneralMaterials||[]),...(state.fruits||[])].some(x=>
   match(x,d)&&String(x.area||x.room||'').trim().toUpperCase()===d.area.toUpperCase());
@@ -217,6 +218,7 @@ function add(){
 function savePersonal(){
  if(enforce())return;
  const d=read();if(!validEntry(d,true))return;
+ if(d.selected&&!match(d.selected,d))return alert('Il modello è cambiato: ripeti la ricerca prima di salvare la scheda.');
  if(!d.specs){alert('Indica almeno una caratteristica verificata tratta dal documento.');return;}
  if(!confirm('Hai controllato che marca, modello e caratteristiche corrispondano alla scheda tecnica del produttore indicata? Il software non verifica automaticamente il PDF.'))return;
  const lib=library();
