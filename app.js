@@ -246,6 +246,14 @@ function rtIssues(){
   if(!Number.isFinite(calc.pKw))a.push('Numero moduli e potenza unitaria per il conteggio FV');
   if(!Number.isFinite(calc.inv)||calc.inv<=0)a.push('Potenza nominale inverter per confronto DC/AC');
   if(calc.consistent===false)a.push('Numero moduli stringhe non coerente con il totale');
+  const auto=rtAutoInfo();
+  if(['vocStcV','vocTempPct','minCellTempC'].some(k=>String(r[k]||'').trim())&&!Number.isFinite(auto.vocCold))
+   a.push('Parametri di Voc a freddo incompleti o non validi: verificare Voc STC, coefficiente negativo e temperatura minima cella');
+  if(['iscStcA','iscDesignFactor'].some(k=>String(r[k]||'').trim())&&!Number.isFinite(auto.iscDesign))
+   a.push('Parametri di Isc di progetto incompleti o non validi: verificare Isc STC e fattore dichiarato');
+  if(['vmpStcV','impStcA','cableMaterial','conductorTempC'].some(k=>String(r[k]||'').trim())&&
+    !(['vmpStcV','impStcA','cableMaterial','conductorTempC'].every(k=>String(r[k]||'').trim())))
+   a.push('Parametri della caduta DC indicativa incompleti (Vmp, Imp, materiale, temperatura)');
  }
  if(!r.reviewed)a.push('Conferma finale di verifica del responsabile tecnico');
  else if(r.reviewedFingerprint!==rtProjectFingerprint())a.push('Dati della pratica o parametri di calcolo cambiati: ripetere la verifica finale del responsabile tecnico');
