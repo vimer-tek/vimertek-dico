@@ -52,8 +52,19 @@ const multiline=(x,y,t,max=33,limit=3,size=16,anchor='start')=>{
 };
 const term=(x,y,c)=>'<circle cx="'+x+'" cy="'+y+'" r="4.5" fill="white" stroke="'+c+'" stroke-width="2.5"/>';
 const earth=(x,y,c)=>line(x,y,x,y+13,c)+line(x-13,y+13,x+13,y+13,c)+line(x-8,y+19,x+8,y+19,c)+line(x-3,y+25,x+3,y+25,c);
-const specs=d=>[d.poles,d.rated?d.rated+' A':'',d.curve?d.curve:'',d.breaking?d.breaking+' kA':'',d.delta?d.delta+' mA':'',d.rcdType?'tipo '+d.rcdType:'',d.spdClass,d.uc?'Uc '+d.uc+' V':'',d.up?'Up '+d.up+' kV':'',d.fuseType,d.voltage?d.voltage+' V':''].filter(Boolean).join(' · ');
-const model=d=>[d.brand,d.model].filter(Boolean).join(' ');
+const fmt=(x,u)=>window.vtElectricalUnit?window.vtElectricalUnit(x,u):String(x??'').trim();
+const specs=d=>[d.poles,fmt(d.rated,'A'),d.curve?'curva '+d.curve:'',fmt(d.breaking,'kA'),d.delta?'IΔn '+fmt(d.delta,'mA'):'',d.rcdType?'tipo '+d.rcdType:'',d.spdClass,d.uc?'Uc '+fmt(d.uc,'V'):'',d.up?'Up '+fmt(d.up,'kV'):'',d.fuseType,fmt(d.voltage,'V')].filter(Boolean).join(' · ');
+const compact=d=>[
+ d.poles,
+ d.curve?d.curve+String(d.rated||'').replace(/[^0-9.,]/g,''):fmt(d.rated,'A'),
+ d.delta?'IΔn '+fmt(d.delta,'mA'):'',
+ d.rcdType?'tipo '+d.rcdType:'',
+ d.type==='spd'?d.spdClass:'',
+ d.type==='spd'&&d.uc?'Uc '+fmt(d.uc,'V'):'',
+ d.type==='fus'?d.fuseType:'',
+ d.type==='sez'&&d.voltage?fmt(d.voltage,'V'):''
+].filter(Boolean).join(' · ');
+const model=d=>window.vtElectricalModel?window.vtElectricalModel(d):[d.brand,d.model].filter(Boolean).join(' ');
 const wire=(x,y,x2,y2,id,c)=>{const yes=routes()[id]?.status==='si';return line(x,y,x2,y2,yes?c:'#9199a2',yes?'':'9 6');};
 const cable=(id)=>window.vtPvBoards?.routeLabel?.(id)||'Tratta da indicare';
 const labelCable=(x,y,id,max=28,anchor='middle')=>multiline(x,y,cable(id),max,3,15,anchor);
@@ -92,9 +103,9 @@ function drawPath(list,x1,x2,y,c,id){
   }else{
    s+=rail(last,x-26)+rect(x-26,y-12,52,24,'#969da6','white','5 4')+tx(x,y+4,'?',14,'bold','middle','#747e87');last=x+26;
   }
-  s+=multiline(x,y-53,val(d.tag),Math.max(8,Math.floor(step/8)),1,15,'middle');
-  s+=multiline(x,y-36,specs(d),Math.max(8,Math.floor(step/7)),2,12,'middle');
-  if(series)s+=multiline(x,y+25,model(d),Math.max(8,Math.floor(step/7)),2,12,'middle');
+  s+=multiline(x,y-66,val(d.tag),Math.max(8,Math.floor(step/8)),1,16,'middle');
+  s+=multiline(x,y-43,compact(d),Math.max(12,Math.floor(step/7.6)),2,12,'middle');
+  if(series)s+=multiline(x,y+25,model(d),Math.max(11,Math.floor(step/7.2)),2,12,'middle');
  }
  s+=rail(last,x2);
  if(!list.length)s+=tx((x1+x2)/2,y-15,id==='BAT'?'Nessun dispositivo esterno registrato':'Apparecchi da registrare / verificare',14,'normal','middle','#666f79');
@@ -105,27 +116,28 @@ function svg(reviewed){
  const dc='#a72c32',ac='#234f79',bat='#76529a',green='#27836a';
  const g=sets(),n=count(),wp=Number(String(state.vtPvWpModulo||'').replace(',','.')),tot=Number(String(state.vtPvNmoduli||'').replace(',','.'));
  const kWp=Number.isFinite(wp*tot)&&wp*tot>0?(wp*tot/1000).toLocaleString('it-IT',{maximumFractionDigits:3}):'—';
+ const perString=String(state.vtPvStringhe||'').match(/(?:DA|DI)\s+(\d+)\s+MODULI/i)?.[1];
  let h='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1900 1120" width="100%" role="img" aria-label="Schema unifilare FV integrato" style="display:block;width:100%;height:auto;background:white">'+rect(2,2,1896,1116,'#25384a');
  h+=rect(16,16,1868,93,'#25384a','#f2f5f7')+tx(35,50,'VIMER TEK · SCHEMA UNIFILARE IMPIANTO FOTOVOLTAICO',30,'bold')+
  tx(35,81,'Pratica '+val(state.practiceNo)+'   |   Campo FV '+kWp+' kWp   |   Inverter '+val(state.vtPvPotenzaInverter)+' kW',20)+
  tx(1860,48,reviewed?'REVISIONE TECNICA '+val(state.vtPvSchemaValidatedOn):'DA VERIFICARE',18,'bold','end',reviewed?'#166444':'#ae4b20')+
  tx(1860,81,'Tavola U-01 · A3 · non in scala',17,'normal','end');
  // PV branch boxes, 2 DC lines never tied together.
- h+=block(25,160,215,126,'STRINGA FV1',[val(state.vtPvModuli),val(state.vtPvStringhe),val(b('ST1','mppt'))],dc);
- h+=rect(320,130,565,465,dc,'#fffdfd','8 5')+tx(335,153,'QDC · '+val(b('QDC','sigla')),19,'bold','start',dc);
- h+=tx(335,177,'Ramo FV1 → ingresso MPPT',16,'bold','start',dc);
- h+=wire(240,250,320,250,'st1dc',dc)+labelCable(280,202,'st1dc',13);
+ h+=block(25,160,215,126,'STRINGA FV1',[val(state.vtPvModuli),perString?perString+' moduli':'Moduli da verificare',val(b('ST1','mppt'))],dc);
+ h+=rect(320,130,565,495,dc,'#fffdfd','8 5')+tx(335,153,'QDC · '+val(b('QDC','sigla')),19,'bold','start',dc);
+ h+=tx(331,252,'FV1',13,'bold','start',dc);
+ h+=wire(240,250,320,250,'st1dc',dc)+labelCable(280,305,'st1dc',13);
  h+=drawPath(g[0].list,320,885,250,dc,'DC1');
- h+=wire(885,250,1000,250,'dc1inv',dc)+labelCable(942,202,'dc1inv',14);
+ h+=wire(885,250,1000,250,'dc1inv',dc)+labelCable(942,305,'dc1inv',14);
  if(n===2){
-  h+=block(25,395,215,126,'STRINGA FV2',[val(state.vtPvModuli),val(state.vtPvStringhe),val(b('ST2','mppt'))],dc);
-  h+=tx(335,412,'Ramo FV2 → ingresso MPPT',16,'bold','start',dc);
-  h+=wire(240,485,320,485,'st2dc',dc)+labelCable(280,437,'st2dc',13);
-  h+=drawPath(g[1].list,320,885,485,dc,'DC2');
-  h+=wire(885,485,1000,485,'dc2inv',dc)+labelCable(942,437,'dc2inv',14);
+  h+=block(25,395,215,126,'STRINGA FV2',[val(state.vtPvModuli),perString?perString+' moduli':'Moduli da verificare',val(b('ST2','mppt'))],dc);
+  h+=tx(331,472,'FV2',13,'bold','start',dc);
+  h+=wire(240,470,320,470,'st2dc',dc)+labelCable(280,536,'st2dc',13);
+  h+=drawPath(g[1].list,320,885,470,dc,'DC2');
+  h+=wire(885,470,1000,470,'dc2inv',dc)+labelCable(942,536,'dc2inv',14);
  }
  h+=block(1000,178,230,387,'INVERTER DC / AC',[val(state.vtPvInverter),'Pnom '+val(state.vtPvPotenzaInverter)+' kW','Ingressi: '+val(b('INV','mppt')||state.vtPvMppt),'DC: '+val(b('INV','dc')),'Uscita AC: '+val(b('INV','ac')),'Interfaccia: '+val(b('INV','interfaccia')||state.vtPvInterfaccia)],ac);
- h+=term(1000,250,dc);if(n===2)h+=term(1000,485,dc);
+ h+=term(1000,250,dc);if(n===2)h+=term(1000,470,dc);
  h+=rect(1305,200,525,342,ac,'#fcfdff','8 5')+tx(1320,225,'QAC · '+val(b('QAC','sigla')),18,'bold','start',ac);
  h+=wire(1230,350,1305,350,'invac',ac)+labelCable(1268,292,'invac',12);
  h+=drawPath(g[2].list,1305,1830,350,ac,'AC');
