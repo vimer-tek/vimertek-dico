@@ -731,7 +731,7 @@ function ministerialDico(){
  const extraBuilding=[m.scala?'Scala '+m.scala:'',m.floor?'Piano '+m.floor:'',m.interno?'Interno '+m.interno:''].filter(Boolean).join(' · ');
  const electric=!state.installationType||['Impianto elettrico','Fotovoltaico'].includes(state.installationType);
  const maxKw=String(m.maxPowerKw||'').trim();
- const maxPowerLabel=maxKw?maxKw+(/\\bkW\\s*$/i.test(maxKw)?'':' kW'):'Da indicare (kW)';
+ const maxPowerLabel=maxKw?maxKw+(/\bkW\s*$/i.test(maxKw)?'':' kW'):'Da indicare (kW)';
  return `<section class='print-section ministerial-dico vt-allegato-1'>
  <div class='vt-dico-law'>D.M. 37/2008 · Allegato I (modello aggiornato dal D.M. 19 maggio 2010)</div>
  <h2>DICHIARAZIONE DI CONFORMITÀ DELL’IMPIANTO ALLA REGOLA DELL’ARTE</h2>
