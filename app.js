@@ -377,6 +377,28 @@ function rtTechnicalPage(){
  +'<p class="vt-rt-small">Verificare la corrispondenza tra quanto elencato, i prodotti effettivi e lo schema unifilare. Le caratteristiche riportate derivano dai dati caricati nell’app.</p>'
  +'</section>';
 }
+
+function rtRouteRegisterPage(){
+ const source=rtRouteRows(),protect=rtProtectionRows();
+ const routeTable=source.map(x=>[x.label,x.status==='si'?'Confermata dall’operatore':'Da verificare',x.cable||'—',x.section?x.section+' mm²':'—',x.length?x.length+' m':'—',x.note||'']);
+ const board=state.vtPvBoardData?.sections||{};
+ const other=[
+  rtLine('Nodo PE / sezioni',[board.PE?.sezione,board.PE?.terra,state.vtPvTerra].filter(Boolean).join(' · ')),
+  rtLine('Limiti dichiarati inverter',[state.vtPvInverter,board.INV?.dc,board.INV?.ac].filter(Boolean).join(' · ')),
+  rtLine('Connessione e interfaccia',[state.vtPvRete,state.vtPvInterfaccia,board.INV?.mppt].filter(Boolean).join(' · '))
+ ];
+ return '<section class="print-section vt-rt-page">'
+ +'<div class="vt-rt-kicker">VIMER TEK · '+esc(state.practiceNo||'')+' · TRATTE E CABLAGGI</div>'
+ +'<h2>Tratte, cavi e dispositivi recuperati dalla pratica</h2>'
+ +'<p class="vt-rt-small">Dati recuperati dall’editor Quadri e circuiti. Lo stato “confermato” indica una selezione dell’operatore, non una verifica automatica.</p>'
+ +(routeTable.length?printableTable(['Tratta','Stato','Cavo','Sezione','Lunghezza','Note'],routeTable):'<p>Nessuna tratta strutturata registrata: verificare lo schema e le lunghezze.</p>')
+ +'<h3>Dispositivi di protezione registrati</h3>'
+ +(protect.length?printableTable(['Quadro','Ramo','Sigla','Tipo','Marca / modello','Caratteristiche inserite'],protect):'<p>Nessun dispositivo di protezione strutturato disponibile.</p>')
+ +'<h3>Ulteriori dati tecnici dichiarati</h3>'+printableTable(['Elemento','Dati'],other)
+ +'<p class="vt-rt-small">Le caratteristiche sono quelle dichiarate nell’app; il redattore deve verificarne portata, coordinamento, conformità delle protezioni, idoneità della posa e dei collegamenti.</p>'
+ +'</section>';
+}
+
 function rtVerificationPage(){
  const p=projectRTStore(),c=rtCalc(),pv=state.installationType==='Fotovoltaico',issues=rtIssues();
  const values=pv?[
