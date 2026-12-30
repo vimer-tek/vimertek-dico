@@ -91,10 +91,85 @@ ${field('diriOutcome','Esito delle verifiche','Indicare risultati e documentazio
 ${field('diriDate','Data dichiarazione','Data della Di.Ri.')}
 ${field('diriPlace','Luogo dichiarazione','Luogo di sottoscrizione.')}`}${diriRiquadro()}</div><div class=actions><button onclick='save(true)'>Salva pratica</button><button class=secondary onclick='goStep(2)'>Continua → Impianto</button></div></div>`}
 function projectStore(){state.designers=Array.isArray(state.designers)?state.designers:[];state.projects=Array.isArray(state.projects)?state.projects:[]}
-function projectSection(){projectStore();return `<div class='card'><h2>Anagrafica progettisti</h2><p class='muted'>Registra i professionisti incaricati. L'iscrizione all'albo e le competenze vanno verificate.</p><div class='grid'><input id='designerName' placeholder='Nome e cognome / studio'><input id='designerOrder' placeholder='Ordine / Collegio e provincia'><input id='designerNumber' placeholder='Numero iscrizione'><input id='designerContact' placeholder='Email / telefono'></div><button onclick='addDesigner()'>+ Aggiungi progettista</button>${printableTable(['Progettista','Albo / Collegio','Iscrizione','Contatto'],state.designers.map(x=>[x.name,x.order,x.number,x.contact]))}<div class='actions'>${state.designers.map((x,i)=>`<button class='secondary' onclick='deleteDesigner(${i})'>Rimuovi ${esc(x.name)}</button>`).join('')}</div></div><div class='card'><h2>Progetti e revisioni</h2><p class='muted'>Puoi inserire più progetti per la stessa pratica e collegare ciascuno a un progettista.</p><div class='grid'><input id='projectTitle' placeholder='Titolo progetto / elaborato'><select id='projectDesigner'><option value=''>Progettista da assegnare</option>${state.designers.map((x,i)=>`<option value='${i}'>${esc(x.name)}</option>`).join('')}</select><input id='projectRevision' placeholder='Revisione (es. Rev. 01)'><input id='projectDate' type='date'><input id='projectFiles' type='file' multiple accept='.pdf,image/*,.dwg,.dxf' aria-label='File progetto'></div><button onclick='addProject()'>+ Aggiungi progetto</button><p class='muted'>I file sono registrati per nome; non vengono ancora conservati né incorporati nel PDF. Conserva gli originali.</p>${printableTable(['Progetto','Progettista','Revisione','Data','File registrati'],state.projects.map(x=>[x.title,x.designer,x.revision,x.date,(x.files||[]).join(', ')]))}<div class='actions'>${state.projects.map((x,i)=>`<button class='secondary' onclick='deleteProject(${i})'>Rimuovi ${esc(x.title)}</button>`).join('')}</div></div>`}
-function addDesigner(){projectStore();let name=document.querySelector('#designerName').value.trim();if(!name)return alert('Inserisci il nome del progettista.');state.designers.push({name,order:designerOrder.value.trim(),number:designerNumber.value.trim(),contact:designerContact.value.trim()});save(false);render()}
+function designerRoleLabel(d){
+  if(d?.role==='responsabile_tecnico')return 'Responsabile tecnico dell’impresa';
+  if(d?.role==='professionista')return 'Professionista iscritto all’albo';
+  return d?.order||d?.number?'Professionista (qualifica da verificare)':'Qualifica da verificare';
+}
+function toggleDesignerRoleFields(){
+  const professional=document.getElementById('designerRole')?.value==='professionista';
+  for(const id of ['designerOrderWrap','designerNumberWrap']){
+    const el=document.getElementById(id);
+    if(el){el.hidden=!professional;el.style.display=professional?'':'none';}
+  }
+  const name=document.getElementById('designerName');
+  if(!professional && name && !name.value.trim())name.value=state.technician||'';
+}
+function projectSection(){
+  projectStore();
+  const designers=state.designers, projects=state.projects;
+  return `<div class='card'>
+    <h2>Redattori del progetto e progettisti</h2>
+    <p class='muted'>Registra il <b>responsabile tecnico dell'impresa</b> quando la redazione del progetto interno è ammessa dall'art. 5 del D.M. 37/2008, oppure il <b>professionista iscritto all'albo</b> quando richiesto. La scelta non dimostra l'applicabilità del caso normativo.</p>
+    <div class='grid'>
+      <label>Qualifica del redattore
+        <select id='designerRole' onchange='toggleDesignerRoleFields()'>
+          <option value='responsabile_tecnico'>Responsabile tecnico dell'impresa</option>
+          <option value='professionista'>Professionista iscritto all'albo</option>
+        </select>
+      </label>
+      <label>Nome e cognome / studio
+        <input id='designerName' placeholder='Nome del redattore' value='${esc(state.technician||'')}'>
+      </label>
+      <label id='designerOrderWrap' hidden style='display:none'>Ordine / Collegio e provincia
+        <input id='designerOrder' placeholder='Ordine / Collegio e provincia'>
+      </label>
+      <label id='designerNumberWrap' hidden style='display:none'>Numero iscrizione all'albo
+        <input id='designerNumber' placeholder='Numero iscrizione'>
+      </label>
+      <label>Email / telefono
+        <input id='designerContact' placeholder='Contatto'>
+      </label>
+    </div>
+    <p class='muted'>Per il responsabile tecnico non inserire numeri di albo inesistenti. Verifica comunque l'eventuale obbligo di progetto redatto da professionista secondo le caratteristiche reali dell'impianto.</p>
+    <button onclick='addDesigner()'>+ Aggiungi redattore</button>
+    ${printableTable(['Redattore','Qualifica','Albo / Collegio','Iscrizione','Contatto'],designers.map(d=>[d.name,designerRoleLabel(d),d.order||'Non indicato',d.number||'Non indicata',d.contact]))}
+    <div class='actions'>${designers.map((d,i)=>`<button class='secondary' onclick='deleteDesigner(${i})'>Rimuovi ${esc(d.name)}</button>`).join('')}</div>
+  </div>
+  <div class='card'>
+    <h2>Progetti e revisioni</h2>
+    <p class='muted'>Registra gli elaborati e associa ciascuno al redattore effettivo. Il progetto deve essere adeguato alla specifica tipologia di intervento.</p>
+    <div class='grid'>
+      <input id='projectTitle' placeholder='Titolo progetto / elaborato'>
+      <select id='projectDesigner'>
+        <option value=''>Redattore da assegnare</option>
+        ${designers.map((d,i)=>`<option value='${i}'>${esc(d.name)} — ${esc(designerRoleLabel(d))}</option>`).join('')}
+      </select>
+      <input id='projectRevision' placeholder='Revisione (es. Rev. 01)'>
+      <input id='projectDate' type='date'>
+      <input id='projectFiles' type='file' multiple accept='.pdf,image/*,.dwg,.dxf' aria-label='File progetto'>
+    </div>
+    <button onclick='addProject()'>+ Aggiungi progetto</button>
+    <p class='muted'>I file selezionati qui sono registrati <b>solo per nome</b>: per includere il documento originale nel fascicolo devi caricarlo in <b>Allegati</b>. Registrare un titolo non costituisce un progetto sottoscritto.</p>
+    ${printableTable(['Progetto','Redattore','Qualifica','Revisione','Data','File registrati'],projects.map(p=>[p.title,p.designer,p.designerRole||designerRoleLabel(designers.find(d=>d.name===p.designer)),p.revision,p.date,(p.files||[]).join(', ')]))}
+    <div class='actions'>${projects.map((p,i)=>`<button class='secondary' onclick='deleteProject(${i})'>Rimuovi ${esc(p.title)}</button>`).join('')}</div>
+  </div>`;
+}
+function addDesigner(){
+  projectStore();
+  const name=document.getElementById('designerName')?.value.trim()||'';
+  if(!name)return alert('Inserisci il nome del redattore.');
+  const role=document.getElementById('designerRole')?.value==='professionista'?'professionista':'responsabile_tecnico';
+  const order=role==='professionista'?(document.getElementById('designerOrder')?.value.trim()||''):'';
+  const number=role==='professionista'?(document.getElementById('designerNumber')?.value.trim()||''):'';
+  if(role==='professionista'&&(!order||!number))return alert('Per il professionista indicare l’Ordine / Collegio e il numero di iscrizione effettivi.');
+  if(state.designers.some(d=>d.name.trim().toLocaleUpperCase('it-IT')===name.toLocaleUpperCase('it-IT')&&d.role===role))return alert('Questo redattore è già registrato nella pratica.');
+  state.designers.push({name,role,order,number,contact:document.getElementById('designerContact')?.value.trim()||''});
+  save(false);
+  render();
+}
 function deleteDesigner(i){if(!confirm('Rimuovere questo progettista dalla rubrica della pratica?'))return;state.designers.splice(i,1);save(false);render()}
-function addProject(){projectStore();let title=projectTitle.value.trim();if(!title)return alert('Inserisci il titolo del progetto.');let i=projectDesigner.value;state.projects.push({title,designer:i===''?'':(state.designers[+i]?.name||''),revision:projectRevision.value.trim(),date:projectDate.value,files:[...projectFiles.files].map(x=>x.name)});save(false);render()}
+function addProject(){projectStore();let title=projectTitle.value.trim();if(!title)return alert('Inserisci il titolo del progetto.');let i=projectDesigner.value,author=i===''?null:state.designers[+i];state.projects.push({title,designer:author?.name||'',designerRole:author?designerRoleLabel(author):'',revision:projectRevision.value.trim(),date:projectDate.value,files:[...projectFiles.files].map(x=>x.name)});save(false);render()}
 function deleteProject(i){if(!confirm('Rimuovere questo progetto dalla pratica?'))return;state.projects.splice(i,1);save(false);render()}
 function impianto(){return `<div class=card><h2>Caratteristiche impianto</h2><div class=grid><label>Sistema<select data-k=phase>${['Monofase','Trifase'].map(x=>`<option ${state.phase===x?'selected':''}>${x}</option>`)}</select></label>${field('voltage','Tensione','Tensione nominale.')}${field('power','Potenza (kW)','Potenza disponibile/impegnata.','number')}${field('earth','Sistema di distribuzione','Es. TT, TN-S, TN-C-S, IT.')}</div></div>`}
 function materials(){let rows=state.fruits.map((x,i)=>`<tr><td>${esc(x.room)}</td><td>${esc(x.brand)}</td><td>${esc(x.series)}</td><td>${esc(x.type)}</td><td>${x.qty}</td><td><button onclick='delFruit(${i})'>×</button></td></tr>`).join('');return `<div class=card><h2>Frutti e punti impianto</h2><div class=grid>${field('brand','Marca predefinita','Marca serie civile.')}${field('series','Serie predefinita','Serie civile.')}</div><hr><div class=grid3><input id=froom placeholder='Locale'><input id=ftype placeholder='Tipo frutto'><input id=fqty type=number min=1 value=1></div><button onclick='addFruit()'>+ Aggiungi frutto</button></div><div class=card><table class=table><tr><th>Locale</th><th>Marca</th><th>Serie</th><th>Tipologia</th><th>Qtà</th><th></th></tr>${rows||'<tr><td colspan=6>Nessun elemento</td></tr>'}</table></div>`}
@@ -474,7 +549,7 @@ function unifilar(){
 
 const PRINT_SECTIONS=[['cover','Copertina e indice (pagina 2)'],['declaration','Dichiarazione / scheda dati'],['ministerial','Di.Co. · Allegato I D.M. 37/2008'],['materials','Relazione materiali'],['circuits','Quadri e circuiti'],['unifilar','Schema unifilare'],['verification','Rapporto verifiche'],['projects','Progettisti e progetti'],['attachments','Allegati originali (file PDF e immagini)']];
 function availablePrintSections(){return PRINT_SECTIONS.filter(([id])=>id!=='ministerial'||state.doc==='Di.Co.').filter(([id])=>id!=='projects'||hasProjectData()).filter(([id])=>id!=='attachments'||attachmentMeta().length>0)}
-function fascicolo(){return `<div class='card'><h2>Stampa fascicolo tecnico · v1.9.20</h2><p class='muted'>Stampa A4 del fascicolo o dei singoli documenti. Le sezioni vuote non vengono stampate. Gli allegati originali (PDF e immagini) sono aggiunti come pagine, non come elenco di nomi.</p><div class='actions'><button type='button' onclick='printFascicolo()'>Stampa fascicolo completo</button><button type='button' class='secondary' onclick='printSelected()'>Stampa documenti selezionati</button></div><h3>Documenti da stampare</h3><div class='print-options'>${availablePrintSections().map(([id,title])=>`<label class='print-option'><input type='checkbox' data-print-section='${id}' ${id==='cover'?'':'checked'}> ${esc(title)}</label>`).join('')}</div>${!attachmentMeta().length?'<p class=muted>Non ci sono allegati originali da stampare: carica PDF o immagini nella sezione Allegati. I vecchi nomi da soli non bastano.</p>':''}<p class='muted'>Il modello Allegato I si stampa soltanto quando i dati e le verifiche richiesti sono stati confermati. Restano necessarie le firme e la documentazione tecnica effettiva. La copertina non è stata modificata.</p></div><div class='card'><h3>Anteprima copertina</h3><div class='cover'><img src='assets/logo-vimertek.png' alt='Vimer Tek'><h2>FASCICOLO TECNICO IMPIANTO ELETTRICO</h2><h3>${esc(state.doc)}</h3><div>${esc(state.practiceNo)}</div><div class='box'><b>Cliente:</b> ${esc(state.client||'Da compilare')}<br><b>Ubicazione:</b> ${esc([state.address,state.city,state.province].filter(Boolean).join(', ')||'Da compilare')}<br><b>Intervento:</b> ${esc(state.work)}<br><b>Impresa:</b> ${esc(state.company||'Da compilare')}<br><b>Responsabile tecnico:</b> ${esc(state.technician||'Da compilare')}</div></div></div>`}
+function fascicolo(){return `<div class='card'><h2>Stampa fascicolo tecnico · v1.9.21</h2><p class='muted'>Stampa A4 del fascicolo o dei singoli documenti. Le sezioni vuote non vengono stampate. Gli allegati originali (PDF e immagini) sono aggiunti come pagine, non come elenco di nomi.</p><div class='actions'><button type='button' onclick='printFascicolo()'>Stampa fascicolo completo</button><button type='button' class='secondary' onclick='printSelected()'>Stampa documenti selezionati</button></div><h3>Documenti da stampare</h3><div class='print-options'>${availablePrintSections().map(([id,title])=>`<label class='print-option'><input type='checkbox' data-print-section='${id}' ${id==='cover'?'':'checked'}> ${esc(title)}</label>`).join('')}</div>${!attachmentMeta().length?'<p class=muted>Non ci sono allegati originali da stampare: carica PDF o immagini nella sezione Allegati. I vecchi nomi da soli non bastano.</p>':''}<p class='muted'>Il modello Allegato I si stampa soltanto quando i dati e le verifiche richiesti sono stati confermati. Restano necessarie le firme e la documentazione tecnica effettiva. La copertina non è stata modificata.</p></div><div class='card'><h3>Anteprima copertina</h3><div class='cover'><img src='assets/logo-vimertek.png' alt='Vimer Tek'><h2>FASCICOLO TECNICO IMPIANTO ELETTRICO</h2><h3>${esc(state.doc)}</h3><div>${esc(state.practiceNo)}</div><div class='box'><b>Cliente:</b> ${esc(state.client||'Da compilare')}<br><b>Ubicazione:</b> ${esc([state.address,state.city,state.province].filter(Boolean).join(', ')||'Da compilare')}<br><b>Intervento:</b> ${esc(state.work)}<br><b>Impresa:</b> ${esc(state.company||'Da compilare')}<br><b>Responsabile tecnico:</b> ${esc(state.technician||'Da compilare')}</div></div></div>`}
 function printFascicolo(){printDocuments(availablePrintSections().map(x=>x[0]))}
 function printSelected(){const ids=[...document.querySelectorAll('[data-print-section]:checked')].map(x=>x.dataset.printSection);if(!ids.length){alert('Seleziona almeno un documento.');return}printDocuments(ids)}
 function isNotApplicable(value){return typeof value==='string' && /^non applicabile$/i.test(value.trim())}
@@ -506,7 +581,7 @@ if(id==='unifilar')return unifilarPrintPages();
 if(id==='ministerial')return ministerialDico();
 
 if(id==='verification')return `<section class='print-section vt-verification-section'><h2>Rapporto verifiche · CEI 64-8 Parte 6</h2>${entry('Modalità',v.mode==='dettagliata'?'Dettagliata':'Rapida')}${entry('Data',v.date)}${VERIFY_GROUPS.map(([group,items])=>`<div class='verification-group'><h3>${esc(group)}</h3>${printableTable(['Verifica','Esito','Circuito / valore / metodo / strumento','Note'],items.filter(([key])=>!isNotApplicable(verifyEntry(key).result)).map(([key,title])=>{let x=verifyEntry(key);return [title,x.result||'Da eseguire',[x.circuit,x.value?`${x.value} ${x.unit||VERIFY_UNITS[key]||''}`:'',x.method,x.instrument].filter(Boolean).join(' · '),x.notes||'']}))}</div>`).join('')}${entry('Strumenti',v.instrumentNotes)}${entry('Osservazioni',v.notes)}<p class='notice'>Le misure e gli esiti sono dichiarati dal compilatore e non verificati automaticamente dal software.</p><div class='print-signature'><span>Firma del responsabile tecnico<br>${esc(state.technician||'')}<i></i></span></div></section>`;
-if(id==='projects'){projectStore();if(!hasProjectData())return '';return `<section class='print-section'><h2>Progettisti e progetti</h2>${printableTable(['Progettista','Ordine / Collegio','Iscrizione','Contatto'],state.designers.map(x=>[x.name,x.order,x.number,x.contact]))}${printableTable(['Progetto','Progettista','Revisione','Data','File registrati'],state.projects.map(x=>[x.title,x.designer,x.revision,x.date,(x.files||[]).join(', ')]))}<p class='notice'>I file sono elencati per nome e devono essere allegati separatamente. Verificare gli elaborati e le firme professionali richieste.</p></section>`}
+if(id==='projects'){projectStore();if(!hasProjectData())return '';return `<section class='print-section'><h2>Redattori del progetto e progetti</h2>${printableTable(['Redattore','Qualifica','Ordine / Collegio','Iscrizione','Contatto'],state.designers.map(x=>[x.name,designerRoleLabel(x),x.order||'',x.number||'',x.contact]))}${printableTable(['Progetto','Redattore','Qualifica','Revisione','Data','File registrati'],state.projects.map(x=>[x.title,x.designer,x.designerRole||designerRoleLabel(state.designers.find(d=>d.name===x.designer)),x.revision,x.date,(x.files||[]).join(', ')]))}<p class='notice'>Registrazione anagrafica e dei file: non attesta qualifiche né adempimento agli obblighi dell’art. 5 D.M. 37/2008. Gli elaborati effettivi devono essere allegati e sottoscritti dal soggetto legittimato.</p></section>`}
 if(id==='attachments')return '';return ''}
 // VT_DICO_IMPRESA_INSTALLATRICE_V1910C
 // VIMERTEK_DICO_FINALE_1911_20261027: rilascio documento solo a dati completi.
@@ -561,6 +636,8 @@ function ministerialDico(){
  const sector=state.companySector||m.sector;
  const standard=state.technicalStandard||m.technicalStandard;
  const progettista=state.projectAuthor||m.projectAuthor||(state.designers||[])[0]?.name||state.technician;
+  const redattore=(state.designers||[]).find(d=>String(d.name||'').trim().toLocaleUpperCase('it-IT')===String(progettista||'').trim().toLocaleUpperCase('it-IT'));
+  const nomeProgettista=redattore?.role==='responsabile_tecnico'&&!/responsabile\s+tecnico/i.test(progettista)?progettista+' (responsabile tecnico dell’impresa)':progettista;
  const iscrizione=state.registryNumber||m.regNo;
  const camera=state.registryOffice||m.regOffice;
  const note=Array.isArray(state.attachments)?state.attachments.join('; '):'';
@@ -580,7 +657,7 @@ function ministerialDico(){
  <h3>DICHIARA</h3>
  <p>Sotto la propria personale responsabilità, che l’impianto è stato realizzato in modo conforme alla regola dell’arte secondo quanto previsto dall’art. 6 del D.M. 37/2008, tenuto conto delle condizioni di esercizio e degli usi cui è destinato l’edificio, avendo in particolare:</p>
  <ul class='vt-dico-declarations'>
- <li>rispettato il progetto, redatto ai sensi dell’art. 5 da <b>${e(progettista)}</b>;</li>
+ <li>rispettato il progetto, redatto ai sensi dell’art. 5 da <b>${e(nomeProgettista)}</b>;</li>
  <li>seguito la norma tecnica applicabile all’impiego: <b>${e(standard)}</b>;</li>
  <li>installato componenti e materiali adatti al luogo di installazione;</li>
  <li>controllato l’impianto ai fini della sicurezza e della funzionalità, con esito positivo, eseguendo le verifiche richieste dalle norme e dalla legge.</li>
