@@ -586,7 +586,7 @@ function ministerialDico(){
  <li>controllato l’impianto ai fini della sicurezza e della funzionalità, con esito positivo, eseguendo le verifiche richieste dalle norme e dalla legge.</li>
  </ul>
  <h3>ALLEGATI OBBLIGATORI</h3>
- <p class="vt-dico-attachments">\${[['attachProject','Progetto ai sensi degli artt. 5 e 7 (e relative varianti ove previste)'],['attachMaterials','Relazione con tipologie dei materiali utilizzati'],['attachScheme','Schema dell’impianto realizzato'],['attachPrior','Riferimento a dichiarazioni di conformità precedenti o parziali, già esistenti, ove pertinenti'],['attachCertificate','Copia del certificato di riconoscimento dei requisiti tecnico-professionali']].map(([key,title])=>'<span class="vt-dico-annex-row"><span class="vt-dico-annex-box">'+(m[key]===true?'☒':'☐')+'</span> '+esc(title)+'</span>').join('')}</p>
+ <p class="vt-dico-attachments">${[['attachProject','Progetto ai sensi degli artt. 5 e 7 (e relative varianti ove previste)'],['attachMaterials','Relazione con tipologie dei materiali utilizzati'],['attachScheme','Schema dell’impianto realizzato'],['attachPrior','Riferimento a dichiarazioni di conformità precedenti o parziali, già esistenti, ove pertinenti'],['attachCertificate','Copia del certificato di riconoscimento dei requisiti tecnico-professionali']].map(([key,title])=>'<span class="vt-dico-annex-row"><span class="vt-dico-annex-box">'+(m[key]===true?'☒':'☐')+'</span> '+esc(title)+'</span>').join('')}</p>
   <p><b>Allegati facoltativi:</b> ${e(note||'Nessuno')}</p>
  <h3>DECLINA</h3>
  <p>Ogni responsabilità per sinistri a persone o cose derivanti da manomissioni dell’impianto da parte di terzi ovvero da carenze di manutenzione o riparazione.</p>
