@@ -248,6 +248,7 @@ function rtIssues(){
   if(calc.consistent===false)a.push('Numero moduli stringhe non coerente con il totale');
  }
  if(!r.reviewed)a.push('Conferma finale di verifica del responsabile tecnico');
+ else if(r.reviewedFingerprint!==rtProjectFingerprint())a.push('Dati della pratica o parametri di calcolo cambiati: ripetere la verifica finale del responsabile tecnico');
  return a;
 }
 function rtReviewChanged(){
@@ -267,8 +268,9 @@ function projectRTEditor(){
  +'<div class="grid">'+area('basis','Motivo per cui è ammessa la redazione da parte del responsabile tecnico (verifica art. 5)','Specificare il criterio e i dati verificati; non basta indicare soltanto la potenza del contatore.')
  +area('norms','Norme tecniche applicabili e riferimenti verificati')+'</div>'
  +'<div class="grid">'+area('description','Descrizione dell’intervento e campo di applicazione')+area('siteConditions','Condizioni ambientali, ubicazione e vincoli di posa')+'</div>'
+ +rtAutoEditor()
  +'<h3>Verifiche progettuali e calcoli da documentare</h3>'
- +'<p class="muted">Il generatore calcola solo il totale Wp dei moduli e, quando i dati ci sono, il rapporto DC/AC e la coerenza numerica delle stringhe. Gli altri dati vanno riportati dai calcoli o dalle schede tecniche effettivamente verificati.</p>'
+ +'<p class="muted">Il progetto recupera tratte, materiali e apparecchi già registrati. I campi seguenti rimangono dedicati alle verifiche progettuali e ai calcoli effettivamente verificati dal redattore.</p>'
  +'<div class="grid">'+input('maxVoc','Tensione massima a freddo del campo FV (V DC)','text','Valore calcolato e condizioni di temperatura')
  +input('isc','Corrente di progetto delle stringhe (A)','text','Valore e criterio ricavati dalla scheda')
  +input('voltageDrop','Caduta di tensione verificata','text','Tratta, lunghezza, corrente, ΔV%')+'</div>'
@@ -289,7 +291,13 @@ function saveProjectRT(show=true){
   if(!node){if(show)alert('Apri la sezione Progettisti e progetti.');return false;}
   p[key]=node.value.trim();
  }
+ for(const key of RT_AUTO_FIELDS){
+  const el=document.getElementById('vt-rt-'+key);
+  if(el)p[key]=String(el.value??'').trim();
+ }
  p.reviewed=!!document.getElementById('vt-rt-reviewed')?.checked;
+ if(p.reviewed)p.reviewedFingerprint=rtProjectFingerprint();
+ else delete p.reviewedFingerprint;
  save(false);
  if(show)render();
  return true;
@@ -408,7 +416,7 @@ function printProjectRT(){
  if(!saveProjectRT(false))return;
  const issue=rtIssues();
  if(issue.length&&!confirm('Il progetto contiene ancora dati o verifiche mancanti e sarà marcato BOZZA.\n\n• '+issue.join('\n• ')+'\n\nGenerare comunque una bozza per revisione?'))return;
- return printDocuments(['vt-rt-cover','vt-rt-relation','unifilar','vt-rt-checks']);
+ return printDocuments(['vt-rt-cover','vt-rt-relation','vt-rt-routes','unifilar','vt-rt-checks']);
 }
 
 function projectSection(){
@@ -946,7 +954,7 @@ function printSintetica(){
 
 function isNotApplicable(value){return typeof value==='string' && /^non applicabile$/i.test(value.trim())}
 function printableTable(headers,rows){rows=rows.filter(row=>!row.some(value=>isNotApplicable(value)));return `<table><thead><tr>${headers.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(row=>`<tr>${row.map(x=>`<td>${esc(x??'')}</td>`).join('')}</tr>`).join(''):`<tr><td colspan='${headers.length}'>Nessun dato inserito</td></tr>`}</tbody></table>`}
-function printPart(id){if(id==='vt-rt-cover')return rtSummaryPage();if(id==='vt-rt-relation')return rtTechnicalPage();if(id==='vt-rt-checks')return rtVerificationPage();if(id==='vt-compact-cover'){const full=printPart('cover');const at=full.indexOf('<section class="print-page index-page">');if(at<0)throw new Error('Impossibile separare la copertina dall’indice.');return full.slice(0,at);}if(id==='vt-compact-tech')return compactTechnicalPrint();if(id==='vt-compact-tests')return compactTestPrint();const v=verifyStore(),loc=[state.address,state.city,state.province].filter(Boolean).join(', ');const entry=(label,value)=>`<p><strong>${esc(label)}:</strong> ${esc(value||'Da compilare')}</p>`;
+function printPart(id){if(id==='vt-rt-cover')return rtSummaryPage();if(id==='vt-rt-relation')return rtTechnicalPage();if(id==='vt-rt-routes')return rtRouteRegisterPage();if(id==='vt-rt-checks')return rtVerificationPage();if(id==='vt-compact-cover'){const full=printPart('cover');const at=full.indexOf('<section class="print-page index-page">');if(at<0)throw new Error('Impossibile separare la copertina dall’indice.');return full.slice(0,at);}if(id==='vt-compact-tech')return compactTechnicalPrint();if(id==='vt-compact-tests')return compactTestPrint();const v=verifyStore(),loc=[state.address,state.city,state.province].filter(Boolean).join(', ');const entry=(label,value)=>`<p><strong>${esc(label)}:</strong> ${esc(value||'Da compilare')}</p>`;
 if(id==='cover'){
 const designer=(state.designers||[])[0];
 const val=(x)=>esc(x||'Da compilare');
