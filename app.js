@@ -131,9 +131,20 @@ function rtIssues(){
  if(!String(state.technician||'').trim())a.push('Responsabile tecnico non indicato nella pratica');
  if(!rtDesigner())a.push('Registrare il responsabile tecnico nella sezione Redattori del progetto');
  for(const [k,v] of [['revision','Revisione del progetto'],['date','Data del progetto'],['basis','Verifica dei presupposti dell’art. 5 D.M. 37/2008'],
-  ['norms','Norme tecniche applicabili'],['cableSizing','Verifica dimensionamento e portata dei cavi'],
+  ['norms','Norme tecniche applicabili'],['description','Descrizione dell’intervento'],
+  ['siteConditions','Condizioni ambientali e posa'],['voltageDrop','Caduta di tensione verificata'],
+  ['cableSizing','Verifica dimensionamento e portata dei cavi'],
   ['protectionCoord','Coordinamento delle protezioni'],['earthing','Verifica di terra ed equipotenzialità'],['gridInterface','Interfaccia / collegamento rete']]){
   if(!String(r[k]||'').trim())a.push(v);
+ }
+ if(state.installationType==='Fotovoltaico'){
+  for(const [k,v] of [['maxVoc','Tensione massima a freddo calcolata'],['isc','Corrente di progetto delle stringhe']]){
+   if(!String(r[k]||'').trim())a.push(v);
+  }
+  const calc=rtCalc();
+  if(!Number.isFinite(calc.pKw))a.push('Numero moduli e potenza unitaria per il conteggio FV');
+  if(!Number.isFinite(calc.inv)||calc.inv<=0)a.push('Potenza nominale inverter per confronto DC/AC');
+  if(calc.consistent===false)a.push('Numero moduli stringhe non coerente con il totale');
  }
  if(!r.reviewed)a.push('Conferma finale di verifica del responsabile tecnico');
  return a;
@@ -143,6 +154,7 @@ function rtReviewChanged(){
  if(e)e.checked=false;
 }
 function projectRTEditor(){
+ if(state.doc!=='Di.Co.')return '';
  const r=projectRTStore();
  const input=(key,label,type='text',placeholder='')=>'<label>'+esc(label)+'<input type="'+type+'" id="vt-rt-'+key+'" value="'+escAttr(rtFieldVal(key))+'" placeholder="'+escAttr(placeholder)+'" oninput="rtReviewChanged()"></label>';
  const area=(key,label,placeholder='')=>'<label>'+esc(label)+'<textarea id="vt-rt-'+key+'" rows="3" oninput="rtReviewChanged()" placeholder="'+escAttr(placeholder)+'">'+esc(rtFieldVal(key))+'</textarea></label>';
@@ -217,7 +229,7 @@ function rtSummaryPage(){
  +'<div class="vt-rt-kicker">ELABORATO TECNICO · D.M. 37/2008 · ART. 5</div>'
  +'<h1>PROGETTO DELL’IMPIANTO '+(pv?'FOTOVOLTAICO':'ELETTRICO')+'</h1>'
  +'<h2>'+esc(title)+'</h2>'
- +'<p class="vt-rt-status">'+(issues.length?'BOZZA — VERIFICHE PROGETTUALI DA COMPLETARE':'ELABORATO DA SOTTOSCRIVERE — SOGGETTO LEGITTIMATO DA VERIFICARE')+'</p>'
+ +'<p class="vt-rt-status">'+(issues.length?'BOZZA — VERIFICHE PROGETTUALI DA COMPLETARE':'ELABORATO TECNICO — DA SOTTOSCRIVERE DOPO REVISIONE')+'</p>'
  +printableTable(['Dati identificativi','Valori riportati in pratica'],details)
  +'<p>Redattore indicato: <b>'+esc(state.technician||'Da indicare')+'</b> — responsabile tecnico dell’impresa (nei soli casi di competenza previsti dall’art. 5 del D.M. 37/2008).</p>'
  +'<p class="vt-rt-small">Questo documento è generato dai dati inseriti nella pratica. L’elaborazione non verifica autonomamente la correttezza dei calcoli, l’idoneità normativa né la competenza del firmatario. Sono necessarie le verifiche tecniche e la sottoscrizione.</p>'
@@ -291,6 +303,7 @@ function rtVerificationPage(){
  +'</section>';
 }
 function printProjectRT(){
+ if(state.doc!=='Di.Co.')return alert('Il generatore del progetto RT è disponibile per le pratiche Di.Co.');
  if(!saveProjectRT(false))return;
  const issue=rtIssues();
  if(issue.length&&!confirm('Il progetto contiene ancora dati o verifiche mancanti e sarà marcato BOZZA.\n\n• '+issue.join('\n• ')+'\n\nGenerare comunque una bozza per revisione?'))return;
