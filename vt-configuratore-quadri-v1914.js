@@ -58,7 +58,38 @@ const opt=(k,label,value)=>'<option value="'+esc(k)+'"'+(k===value?' selected':'
 const sel=(k,label,vals,value)=>'<label>'+esc(label)+'<select data-vtdev="'+k+'">'+vals.map(x=>opt(x[0],x[1],value)).join('')+'</select></label>';
 const inp=(k,label,placeholder,value,type)=>'<label data-vtdev-field="'+k+'"'+(applicable(type,k)?'':' hidden style="display:none"')+'>'+esc(label)+'<input data-vtdev="'+k+'" placeholder="'+esc(placeholder)+'" value="'+esc(value)+'"'+(applicable(type,k)?'':' disabled')+'></label>';
 const btn=(label,action,id='',style='secondary')=>'<button type="button" class="'+style+'" data-vtdevice-action="'+action+'" data-id="'+esc(id)+'">'+esc(label)+'</button>';
-const description=d=>[d.tag,[d.brand,d.model].filter(Boolean).join(' '),Number(d.qty)>1?'Quantità '+d.qty:'',d.poles?d.poles:'',d.rated?d.rated+' A':'',d.curve?'curva '+d.curve:'',d.breaking?d.breaking+' kA':'',d.delta?'IΔn '+d.delta+' mA':'',d.rcdType?'tipo '+d.rcdType:'',d.spdClass?'SPD '+d.spdClass:'',d.uc?'Uc/Ucpv '+d.uc+' V':'',d.up?'Up '+d.up+' kV':'',d.fuseType?'fusibile '+d.fuseType:'',d.voltage?d.voltage+' V':''].filter(Boolean).join(' · ');
+/* Normalizzare la sola presentazione: i valori originali rimangono nella pratica. */
+const unitFmt=(raw,unit)=>{
+ const s=String(raw??'').trim();if(!s)return '';
+ const m=s.match(/^([<>≤≥]?)\s*([0-9]+(?:[.,][0-9]+)?)\s*(.*?)\s*$/);
+ if(!m)return s;
+ const op=m[1],num=m[2],suffix=m[3].replace(/\s+/g,'').toUpperCase();
+ if(unit==='V'){
+  if(!['','V','VDC','VAC','DC','AC','DCV','ACV'].includes(suffix))return s;
+  const mode=suffix.includes('DC')?' DC':suffix.includes('AC')?' AC':'';
+  return op+num+' V'+mode;
+ }
+ if(unit==='A'){
+  if(!['','A','MA'].includes(suffix))return s;
+  return op+(suffix==='MA'?String(Number(num.replace(',','.'))/1000).replace('.',','):num)+' A';
+ }
+ if(unit==='mA'){
+  if(!['','MA','A'].includes(suffix))return s;
+  return op+(suffix==='A'?String(Number(num.replace(',','.'))*1000).replace('.',','):num)+' mA';
+ }
+ if(unit==='kA'||unit==='kV'){
+  if(!['',unit.toUpperCase()].includes(suffix))return s;
+  return op+num+' '+unit;
+ }
+ return s;
+};
+const exactModel=d=>{
+ const a=String(d.brand||'').trim(),b=String(d.model||'').trim();
+ return b&&a&&b.toUpperCase().startsWith(a.toUpperCase()+' ')?b:[a,b].filter(Boolean).join(' ');
+};
+window.vtElectricalUnit=unitFmt;
+window.vtElectricalModel=exactModel;
+const description=d=>[d.tag,exactModel(d),Number(d.qty)>1?'Quantità '+d.qty:'',d.poles?d.poles:'',unitFmt(d.rated,'A'),d.curve?'curva '+d.curve:'',unitFmt(d.breaking,'kA'),d.delta?'IΔn '+unitFmt(d.delta,'mA'):'',d.rcdType?'tipo '+d.rcdType:'',d.spdClass?'SPD '+d.spdClass:'',d.uc?'Uc/Ucpv '+unitFmt(d.uc,'V'):'',d.up?'Up '+unitFmt(d.up,'kV'):'',d.fuseType?'fusibile '+d.fuseType:'',unitFmt(d.voltage,'V')].filter(Boolean).join(' · ');
 function issues(){
  if(!enabled())return [];
  let results=[];
