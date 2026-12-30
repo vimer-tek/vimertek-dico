@@ -50,7 +50,7 @@ const clean=v=>String(v??'').trim();
 const canonical=v=>clean(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const brandKey=v=>{const x=canonical(v);return x==='TRINA'?'TRINASOLAR':x==='VTECH'?'VTAC':x;};
 const typeIsFrutto=v=>/frutto|serie civile|presa dati|presa tv/i.test(v);
-const validSource=s=>/^https:\/\/[^/?#\s]+\.[^/?#\s]+(?:[/?#][^\s]*)?$/i.test(clean(s))&&!/@/.test(new URL(s).hostname);
+const validSource=s=>{try{const u=new URL(clean(s));return u.protocol==='https:'&&u.hostname.includes('.')&&!u.username&&!u.password&&u.href.length<=1200;}catch(err){return false;}};
 const match=(a,b)=>brandKey(a.brand)===brandKey(b.brand)&&canonical(a.model)===canonical(b.model);
 let draft={brand:'',model:'',type:'',qty:'1',area:'',specs:'',source:'',series:'',practice:'',selected:null,status:''};
 const practice=()=>String(state.practiceNo||'');
@@ -129,11 +129,24 @@ function productArea(){
  '<button type="button" onclick="vtMaterialCatalog.addToPractice()">+ Inserisci materiale nella pratica</button>'+
  '<button type="button" class="secondary" onclick="vtMaterialCatalog.savePersonal()">Salva scheda verificata nella libreria personale</button>'+
  '<button type="button" class="secondary" onclick="vtMaterialCatalog.exportLibrary()">Esporta libreria JSON</button>'+
- '</div><p class="muted">Le schede personali sono salvate solo in questo browser. L’export JSON permette di crearne un backup. Per l’importazione autonoma di PDF dal web sarà necessario un servizio online autenticato: il browser statico non può leggere tutti i cataloghi.</p>'+
+ '</div><div class="grid"><label>Ripristina libreria personale da backup JSON<input type="file" id="vt-material-library-import" accept=".json,application/json"></label>'+
+ '<div class="actions"><button type="button" class="secondary" onclick="vtMaterialCatalog.importLibrary()">Importa schede dal backup</button></div></div>'+
+ '<p class="muted">Le schede personali sono salvate solo in questo browser. L’export JSON permette di crearne un backup e l’importazione unisce le schede per codice esatto. Per l’estrazione automatica da PDF online serve un servizio autenticato: il browser statico non può leggere tutti i cataloghi.</p>'+
  '</div>';
 }
+function ordinaryMaterials(){
+ const rows=Array.isArray(state.vtGeneralMaterials)?state.vtGeneralMaterials:[];
+ if(scope()!=='Impianto elettrico')return '';
+ return '<div class="card"><h3>Altri materiali elettrici registrati ('+rows.length+')</h3>'+
+ '<p class="muted">Cavi, protezioni, corpi illuminanti, accessori e apparecchi diversi dai frutti. Questi materiali sono inclusi nella relazione tecnica stampata.</p>'+
+ (rows.length?'<div style="overflow-x:auto"><table class="table"><thead><tr><th>Tipo</th><th>Marca / codice</th><th>Q.tà</th><th>Posizione</th><th>Documentazione</th><th></th></tr></thead><tbody>'+
+ rows.map((x,i)=>'<tr><td>'+esc(x.type)+'</td><td>'+esc(x.brand+' / '+x.model)+'</td><td>'+esc(x.qty)+'</td><td>'+esc(x.area)+'</td>'+
+ '<td>'+(validSource(x.catalogSource)?'<a href="'+esc(x.catalogSource)+'" target="_blank" rel="noopener noreferrer">Scheda tecnica</a>':'Da integrare')+'</td>'+
+ '<td><button class="danger" type="button" onclick="vtMaterialCatalog.removeGeneral('+i+')">×</button></td></tr>').join('')+
+ '</tbody></table></div>':'<p>Nessun altro materiale registrato.</p>')+'</div>';
+}
 const oldMaterials=materials;
-materials=function(){return productArea()+oldMaterials();};
+materials=function(){return productArea()+oldMaterials()+ordinaryMaterials();};
 const oldPrintPart=printPart;
 printPart=function(id){
  const body=oldPrintPart(id);
@@ -151,7 +164,7 @@ function setSelected(record){
  const d=searchState();
  if(record){
   d.selected={...record};
-  if(!d.type)d.type=record.type;
+  d.type=record.type;
   if(!d.specs)d.specs=record.specs||'';
   if(!d.source)d.source=record.source||'';
   if(!d.series)d.series=record.series||'';
@@ -174,9 +187,10 @@ function add(){
  const existing=[...(state.vtDevices||[]),...(state.vtGeneralMaterials||[]),...(state.fruits||[])].some(x=>
   match(x,d)&&String(x.area||x.room||'').trim().toUpperCase()===d.area.toUpperCase());
  if(existing&&!confirm('Questa marca e questo modello sono già presenti nello stesso locale / posizione. Vuoi aggiungerne un’altra riga?'))return;
- const source=d.selected?.source||d.source||'';
- const specs=d.specs||d.selected?.specs||'';
- const status=d.selected?.status||'Dati dichiarati dall’operatore · verificare';
+ const selected=d.selected&&match(d.selected,d)?d.selected:null;
+ const source=d.source||selected?.source||'';
+ const specs=d.specs||selected?.specs||'';
+ const status=selected?.status||'Dati dichiarati dall’operatore · verificare';
  const record={type:d.type,brand:d.brand,model:d.model,qty,area:d.area||'Da indicare',
   notes:specs?specs.slice(0,260):'',catalogSource:source,catalogSpecs:specs,catalogStatus:status,
   catalogAddedAt:new Date().toISOString().slice(0,10)};
@@ -223,8 +237,36 @@ function downloadLibrary(){
  a.href=uri;a.download='vimer-tek-libreria-materiali.json';document.body.appendChild(a);a.click();a.remove();
  setTimeout(()=>URL.revokeObjectURL(uri),15000);
 }
+async function importLibrary(){
+ const file=document.getElementById('vt-material-library-import')?.files?.[0];
+ if(!file)return alert('Seleziona un file JSON precedentemente esportato dalla libreria Vimer Tek.');
+ if(file.size>2*1024*1024)return alert('Il backup supera il limite di 2 MB.');
+ let data;try{data=JSON.parse(await file.text());}catch(err){return alert('Il backup non contiene JSON valido.');}
+ if(data?.format!=='VimerTek-materiali-v1'||!Array.isArray(data.items))return alert('Formato libreria non riconosciuto.');
+ const sanitized=[];
+ for(const raw of data.items.slice(0,2000)){
+  if(!raw||typeof raw!=='object')continue;
+  const obj=Object.fromEntries(['brand','model','type','series','title','specs','source','sourceTitle','status','verifiedAt']
+   .map(k=>[k,String(raw[k]??'').trim().slice(0,k==='specs'?2200:1200)]));
+  if(!obj.brand||!obj.model||!obj.type||!validSource(obj.source))continue;
+  if(BUILT_IN.some(x=>match(x,obj)))continue;
+  sanitized.push(obj);
+ }
+ if(!sanitized.length)return alert('Nessuna scheda personale valida da importare.');
+ if(!confirm('Importare '+sanitized.length+' schede personali? Gli eventuali codici già presenti saranno aggiornati con quelli del backup.'))return;
+ const all=library();
+ for(const x of sanitized){const i=all.findIndex(y=>match(x,y));if(i<0)all.push(x);else all[i]=x;}
+ if(saveLibrary(all)){alert('Libreria importata: '+sanitized.length+' schede elaborate.');render();}
+}
 window.vtMaterialCatalog={
  read,library,productArea,findRecord,
+ importLibrary,
+ removeGeneral(index){
+  if(scope()!=='Impianto elettrico'||enforce())return;
+  const arr=state.vtGeneralMaterials||[],x=arr[index];
+  if(!x||!confirm('Rimuovere dalla pratica '+x.brand+' '+x.model+'?'))return;
+  arr.splice(index,1);state.dicoMaterialsVerified='';save(false);render();
+ },
  search(){
   if(!read().brand||!read().model)return alert('Inserisci marca e modello esatto.');
   const d=searchState();
