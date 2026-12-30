@@ -549,12 +549,98 @@ function unifilar(){
 
 const PRINT_SECTIONS=[['cover','Copertina e indice (pagina 2)'],['declaration','Dichiarazione / scheda dati'],['ministerial','Di.Co. · Allegato I D.M. 37/2008'],['materials','Relazione materiali'],['circuits','Quadri e circuiti'],['unifilar','Schema unifilare'],['verification','Rapporto verifiche'],['projects','Progettisti e progetti'],['attachments','Allegati originali (file PDF e immagini)']];
 function availablePrintSections(){return PRINT_SECTIONS.filter(([id])=>id!=='ministerial'||state.doc==='Di.Co.').filter(([id])=>id!=='projects'||hasProjectData()).filter(([id])=>id!=='attachments'||attachmentMeta().length>0)}
-function fascicolo(){return `<div class='card'><h2>Stampa fascicolo tecnico · v1.9.21</h2><p class='muted'>Stampa A4 del fascicolo o dei singoli documenti. Le sezioni vuote non vengono stampate. Gli allegati originali (PDF e immagini) sono aggiunti come pagine, non come elenco di nomi.</p><div class='actions'><button type='button' onclick='printFascicolo()'>Stampa fascicolo completo</button><button type='button' class='secondary' onclick='printSelected()'>Stampa documenti selezionati</button></div><h3>Documenti da stampare</h3><div class='print-options'>${availablePrintSections().map(([id,title])=>`<label class='print-option'><input type='checkbox' data-print-section='${id}' ${id==='cover'?'':'checked'}> ${esc(title)}</label>`).join('')}</div>${!attachmentMeta().length?'<p class=muted>Non ci sono allegati originali da stampare: carica PDF o immagini nella sezione Allegati. I vecchi nomi da soli non bastano.</p>':''}<p class='muted'>Il modello Allegato I si stampa soltanto quando i dati e le verifiche richiesti sono stati confermati. Restano necessarie le firme e la documentazione tecnica effettiva. La copertina non è stata modificata.</p></div><div class='card'><h3>Anteprima copertina</h3><div class='cover'><img src='assets/logo-vimertek.png' alt='Vimer Tek'><h2>FASCICOLO TECNICO IMPIANTO ELETTRICO</h2><h3>${esc(state.doc)}</h3><div>${esc(state.practiceNo)}</div><div class='box'><b>Cliente:</b> ${esc(state.client||'Da compilare')}<br><b>Ubicazione:</b> ${esc([state.address,state.city,state.province].filter(Boolean).join(', ')||'Da compilare')}<br><b>Intervento:</b> ${esc(state.work)}<br><b>Impresa:</b> ${esc(state.company||'Da compilare')}<br><b>Responsabile tecnico:</b> ${esc(state.technician||'Da compilare')}</div></div></div>`}
+function fascicolo(){return `<div class='card'><h2>Stampa fascicolo tecnico · v1.9.22</h2><p class='muted'>Stampa A4 del fascicolo o dei singoli documenti. Le sezioni vuote non vengono stampate. Gli allegati originali (PDF e immagini) sono aggiunti come pagine, non come elenco di nomi.</p><h3>Modalità di stampa</h3><div class='actions'><button type='button' onclick='printSintetica()'>Di.Co. sintetica</button><button type='button' class='secondary' onclick='printFascicolo()'>Fascicolo tecnico completo</button><button type='button' class='secondary' onclick='printSelected()'>Stampa personalizzata</button></div><p class='muted'>La Di.Co. sintetica include il modello ministeriale, una relazione tecnica e materiali compatta, prove registrate, schema unifilare e tutti gli allegati originali caricati, senza copertina, indice o duplicazioni delle relazioni. Non elimina allegati obbligatori né certifica le verifiche.</p><h3>Documenti da stampare (modalità personalizzata)</h3><div class='print-options'>${availablePrintSections().map(([id,title])=>`<label class='print-option'><input type='checkbox' data-print-section='${id}' ${id==='cover'?'':'checked'}> ${esc(title)}</label>`).join('')}</div>${!attachmentMeta().length?'<p class=muted>Non ci sono allegati originali da stampare: carica PDF o immagini nella sezione Allegati. I vecchi nomi da soli non bastano.</p>':''}<p class='muted'>Il modello Allegato I si stampa soltanto quando i dati e le verifiche richiesti sono stati confermati. Restano necessarie le firme e la documentazione tecnica effettiva. La copertina non è stata modificata.</p></div><div class='card'><h3>Anteprima copertina</h3><div class='cover'><img src='assets/logo-vimertek.png' alt='Vimer Tek'><h2>FASCICOLO TECNICO IMPIANTO ELETTRICO</h2><h3>${esc(state.doc)}</h3><div>${esc(state.practiceNo)}</div><div class='box'><b>Cliente:</b> ${esc(state.client||'Da compilare')}<br><b>Ubicazione:</b> ${esc([state.address,state.city,state.province].filter(Boolean).join(', ')||'Da compilare')}<br><b>Intervento:</b> ${esc(state.work)}<br><b>Impresa:</b> ${esc(state.company||'Da compilare')}<br><b>Responsabile tecnico:</b> ${esc(state.technician||'Da compilare')}</div></div></div>`}
 function printFascicolo(){printDocuments(availablePrintSections().map(x=>x[0]))}
 function printSelected(){const ids=[...document.querySelectorAll('[data-print-section]:checked')].map(x=>x.dataset.printSection);if(!ids.length){alert('Seleziona almeno un documento.');return}printDocuments(ids)}
+
+/* V1.9.22 – Stampa Di.Co. sintetica. Nessun dato di conformità è generato o presunto. */
+function compactTable(headers,rows){
+ return printableTable(headers,rows);
+}
+function compactDicoData(){
+ const pv=state.installationType==='Fotovoltaico';
+ const devices=Array.isArray(state.vtDevices)?state.vtDevices.filter(x=>!x.category||x.category===state.installationType):[];
+ const m=Array.isArray(state.vtPro?.measurements)?state.vtPro.measurements:[];
+ const tools=Array.isArray(state.vtPro?.instruments)?state.vtPro.instruments:[];
+ const q=Array.isArray(state.vtQuadroDevices)?state.vtQuadroDevices.filter(x=>x.category===(pv?'FV':'ELETTRICO')):[];
+ return {pv,devices,m,tools,q};
+}
+function compactTechnicalPrint(){
+ const {pv,devices,q}=compactDicoData();
+ const t=(k,v)=>[k,String(v??'').trim()||'Da completare'];
+ const common=[t('Pratica',state.practiceNo),t('Impianto / intervento',state.workDescription||state.work),
+  t('Ubicazione',[state.address,state.city,state.province].filter(Boolean).join(', ')),
+  t('Schema / progetto applicabile',state.vtSchemaRif||state.projectAuthor||'Da indicare')];
+ let params,rows,protection='';
+ if(pv){
+  const n=Number(String(state.vtPvNmoduli||'').replace(',','.')),w=Number(String(state.vtPvWpModulo||'').replace(',','.'));
+  const kw=n>0&&w>0?(n*w/1000).toLocaleString('it-IT',{maximumFractionDigits:3})+' kWp':'Da completare';
+  params=[
+   t('Generatore FV',[`${state.vtPvNmoduli||'—'} moduli × ${state.vtPvWpModulo||'—'} Wp = ${kw}`,state.vtPvModuli].filter(Boolean).join(' · ')),
+   t('Stringhe / MPPT',state.vtPvStringhe),t('Inverter',[` ${state.vtPvInverter||''}`,state.vtPvPotenzaInverter?state.vtPvPotenzaInverter+' kW':''].filter(Boolean).join(' · ')),
+   t('Accumulo',[`${state.vtPvAccumulo||''}`,state.vtPvAccumuloKwh?state.vtPvAccumuloKwh+' kWh':''].filter(Boolean).join(' · ')),
+   t('Protezione DC',state.vtPvDc),t('Protezione AC',state.vtPvAc),t('Connessione e terra',[state.vtPvRete,state.vtPvTerra].filter(Boolean).join(' · '))
+  ];
+  rows=devices.map(x=>[x.type,[x.brand,x.model].filter(Boolean).join(' / '),x.qty,x.area]);
+ }else{
+  params=[t('Sistema elettrico',[state.phase,state.voltage,state.earth].filter(Boolean).join(' · ')),t('Potenza',state.power?state.power+' kW':''),
+    t('Norme applicate',state.technicalStandard||state.vtNormaRiferimento)];
+  rows=(state.fruits||[]).map(x=>[x.type,[x.brand,x.series].filter(Boolean).join(' / '),x.qty,x.room]);
+ }
+ if(q.length){
+  const formatDevice=d=>[d.tag,[d.brand,d.model].filter(Boolean).join(' '),
+     d.rated?String(d.rated).trim():'',d.delta?'IΔn '+d.delta:'',d.type==='spd'&&d.uc?'Uc '+d.uc:''].filter(Boolean).join(' · ');
+  protection='<h3>Protezioni dei quadri (dettaglio completo nello schema)</h3>'+compactTable(['Quadro / ramo','Dispositivi registrati'],[
+   ...new Map(q.map(d=>[d.board+' / '+d.branch,d.board+' / '+d.branch])).keys()
+  ].map(k=>[k,q.filter(d=>d.board+' / '+d.branch===k).map(formatDevice).join('; ')]));
+ }
+ const circuits=!pv&&(state.circuits||[]).length?'<h3>Circuiti e derivazioni</h3>'+compactTable(['Circuito','Protezione','Cavo','Destinazione'],state.circuits.map(x=>[x.name,x.prot,x.cable,x.dest])):'';
+ return `<section class="print-section vt-compact-tech">
+ <div class="vt-compact-kicker">VIMER TEK · ${esc(state.practiceNo||'')}</div>
+ <h2>Relazione tecnica e tipologie dei materiali</h2>
+ ${compactTable(['Dato tecnico','Valore dichiarato'],common.concat(params))}
+ <h3>Materiali principali</h3>
+ ${compactTable(['Componente','Marca / modello','Quantità','Posizione'],rows)}
+ ${protection}${circuits}
+ <p class="vt-compact-note">Dati dichiarati dall'installatore. Verificare idoneità, identificazione, prestazioni e corrispondenza con progetto e schema dell'impianto effettivamente realizzato.</p>
+ </section>`;
+}
+function compactTestPrint(){
+ const {pv,m,tools}=compactDicoData();
+ const instruments=tools.length?compactTable(['Strumento','Matricola','Taratura / note'],tools.map(x=>[x.name,x.serial,[x.expiry,x.notes].filter(Boolean).join(' · ')])):'<p>Strumenti non registrati.</p>';
+ const report=m.length?compactTable(['Data','Circuito / prova','Valore','Strumento / metodo','Esito'],
+  m.map(x=>[x.date,[x.circuit,x.test].filter(Boolean).join(' / '),[x.value,x.unit].filter(Boolean).join(' '),[x.instrument,x.method].filter(Boolean).join(' · '),x.outcome])):'<p>Nessun valore di misura registrato.</p>';
+ let checks='';
+ if(pv){
+  const names=['Verifica visiva moduli e fissaggi','Stringhe identificate e confrontate con schema','Polarità e tensione a vuoto stringhe','Continuità PE ed equipotenzialità','Isolamento DC','Protezioni, sezionamento e SPD','Connessioni e serraggi','Parametri inverter / messa in servizio','Accumulo, prove funzionali','Interfaccia / connessione rete','Schemi as-built','Consegna documentazione'];
+  const done=state.vtSpecialChecks?.Fotovoltaico||{};
+  checks='<h3>Verifiche visive e funzionali dichiarate</h3>'+compactTable(['Controllo','Esito / note'],names.map((name,i)=>[name,[done[i]?.outcome||'Da eseguire',done[i]?.note].filter(Boolean).join(' · ')]));
+ }else{
+  const v=verifyStore(),all=verifyItems();
+  checks=all.length?'<h3>Verifiche dichiarate</h3>'+compactTable(['Verifica','Esito / note'],all.map(([id,name])=>{
+    const v=verifyEntry(id);return [name,[v.result||'Da eseguire',v.notes||'',v.circuit||''].filter(Boolean).join(' · ')];
+  })):'';
+ }
+ return `<section class="print-section vt-compact-tests">
+ <div class="vt-compact-kicker">VIMER TEK · ${esc(state.practiceNo||'')}</div>
+ <h2>Rapporto sintetico delle verifiche</h2>
+ <p>Data dichiarata: <b>${esc(state.vtDataVerifiche||state.verification?.date||'Da indicare')}</b> · Responsabile tecnico: <b>${esc(state.technician||'Da indicare')}</b></p>
+ <h3>Strumenti</h3>${instruments}
+ <h3>Misurazioni effettive registrate</h3>${report}
+ ${checks}
+ <p class="vt-compact-note">I risultati e gli esiti sono dichiarati dal compilatore; il software non esegue né certifica prove. Conservare i rapporti originali e completare ogni verifica applicabile prima del rilascio.</p>
+ </section>`;
+}
+function printSintetica(){
+ if(state.doc!=='Di.Co.')return alert('La stampa sintetica è attualmente disponibile per le dichiarazioni Di.Co.');
+ if(!attachmentMeta().length)return alert('Prima della stampa sintetica carica gli allegati obbligatori effettivi nella sezione Allegati. Non vengono omessi per abbreviare il fascicolo.');
+ const ids=['ministerial','vt-compact-tech','vt-compact-tests','unifilar','attachments'];
+ printDocuments(ids);
+}
+
 function isNotApplicable(value){return typeof value==='string' && /^non applicabile$/i.test(value.trim())}
 function printableTable(headers,rows){rows=rows.filter(row=>!row.some(value=>isNotApplicable(value)));return `<table><thead><tr>${headers.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(row=>`<tr>${row.map(x=>`<td>${esc(x??'')}</td>`).join('')}</tr>`).join(''):`<tr><td colspan='${headers.length}'>Nessun dato inserito</td></tr>`}</tbody></table>`}
-function printPart(id){const v=verifyStore(),loc=[state.address,state.city,state.province].filter(Boolean).join(', ');const entry=(label,value)=>`<p><strong>${esc(label)}:</strong> ${esc(value||'Da compilare')}</p>`;
+function printPart(id){if(id==='vt-compact-tech')return compactTechnicalPrint();if(id==='vt-compact-tests')return compactTestPrint();const v=verifyStore(),loc=[state.address,state.city,state.province].filter(Boolean).join(', ');const entry=(label,value)=>`<p><strong>${esc(label)}:</strong> ${esc(value||'Da compilare')}</p>`;
 if(id==='cover'){
 const designer=(state.designers||[])[0];
 const val=(x)=>esc(x||'Da compilare');
@@ -773,6 +859,16 @@ const html=`<!doctype html><html lang='it'><head><meta charset='utf-8'><title>${
   .vt-pv-checks table{font-size:8.45pt!important;line-height:1.18!important;margin:2.5mm 0!important}
   .vt-pv-checks th,.vt-pv-checks td{padding:1.2mm 1.8mm!important;vertical-align:top}
   .vt-pv-checks tr{break-inside:avoid}
+}
+/* Relazione e rapporto sintetici, con dati originali e stampa compatta. */
+@media print{
+ .vt-compact-tech h2,.vt-compact-tests h2{margin:2mm 0 2mm!important;font-size:13pt!important}
+ .vt-compact-tech h3,.vt-compact-tests h3{margin:3mm 0 1.5mm!important;font-size:9pt!important}
+ .vt-compact-tech table,.vt-compact-tests table{font-size:7.6pt!important;line-height:1.13!important;margin:1.6mm 0!important}
+ .vt-compact-tech th,.vt-compact-tech td,.vt-compact-tests th,.vt-compact-tests td{padding:1.1mm 1.4mm!important}
+ .vt-compact-tech p,.vt-compact-tests p{margin:1.5mm 0!important;font-size:8pt}
+ .vt-compact-kicker{color:#39495b;font-size:8pt;border-bottom:1px solid #dfe3e8;padding-bottom:1mm}
+ .vt-compact-note{font-size:7.3pt!important;color:#374558}
 }
 /* Allegato I definitivo: firme separate e blocchi indivisibili. */
 .vt-dico-law{text-align:right;font-size:8.5pt;color:#425368}
