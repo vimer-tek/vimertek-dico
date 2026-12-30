@@ -91,9 +91,9 @@ function detailed(item){
 const box=()=>enabled()?'<div class="card" id="vt-board-catalog">'+
  '<h2>Ricerca quadro precablato per marca e modello</h2>'+
  '<p class="muted">Cerca prima nel catalogo tecnico verificato. Per i modelli non presenti puoi aprire una ricerca web mirata alle schede del produttore. L’importazione riguarda solo caratteristiche generali documentate; i dispositivi interni devono essere confermati.</p>'+
- '<div class="grid"><label>Marca<select id="vt-lookup-brand">'+
- BRANDS.map(([v,label])=>'<option value="'+esc(v)+'"'+(last.brand===v?' selected':'')+'>'+esc(label)+'</option>').join('')+
- '</select></label><label>Codice / modello esatto del quadro<input id="vt-lookup-model" value="'+esc(last.model)+'" placeholder="Es. CHTSB2102S"></label></div>'+
+ '<div class="grid"><label>Marca / produttore<input id="vt-lookup-brand" list="vt-catalog-brands" value="'+esc(last.brand)+'" placeholder="Es. CHINT, ABB, GEWISS">'+
+ '<datalist id="vt-catalog-brands">'+BRANDS.filter(x=>x[0]!=='OTHER').map(([v])=>'<option value="'+esc(v)+'"></option>').join('')+'</datalist></label>'+
+ '<label>Codice / modello esatto del quadro<input id="vt-lookup-model" value="'+esc(last.model)+'" placeholder="Es. CHTSB2102S"></label></div>'+
  '<div class="actions"><button type="button" onclick="vtBoardCatalog.search()">Verifica modello nel catalogo</button>'+
  '<button type="button" class="secondary" onclick="vtBoardCatalog.openWeb()">Cerca online scheda tecnica</button></div>'+
  (last.model&&last.practice===currentPractice()?(chosen()?detailed(chosen()):
@@ -110,10 +110,9 @@ window.vtBoardCatalog={
   if(!enabled())return;
   if(!read())return alert('Inserisci prima il modello esatto del quadro.');
   const d=BRANDS.find(([id])=>id===last.brand)?.[1]||last.brand;
-  const site=last.brand==='CHINT'?' site:chint.it':'';
+  const site=code(last.brand)==='CHINT'?' site:chint.it':'';
   const q=d+' '+last.model+' quadro precablato scheda tecnica PDF'+site;
-  const w=window.open(external(q),'_blank','noopener,noreferrer');
-  if(!w)alert('Il browser potrebbe aver bloccato la nuova scheda. Consenti l’apertura del sito di ricerca.');
+  window.open(external(q),'_blank','noopener,noreferrer');
  },
  openOfficial(){
   const item=chosen();if(!enabled()||!item||last.practice!==currentPractice())return;
