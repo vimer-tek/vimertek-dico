@@ -549,7 +549,7 @@ function unifilar(){
 
 const PRINT_SECTIONS=[['cover','Copertina e indice (pagina 2)'],['declaration','Dichiarazione / scheda dati'],['ministerial','Di.Co. · Allegato I D.M. 37/2008'],['materials','Relazione materiali'],['circuits','Quadri e circuiti'],['unifilar','Schema unifilare'],['verification','Rapporto verifiche'],['projects','Progettisti e progetti'],['attachments','Allegati originali (file PDF e immagini)']];
 function availablePrintSections(){return PRINT_SECTIONS.filter(([id])=>id!=='ministerial'||state.doc==='Di.Co.').filter(([id])=>id!=='projects'||hasProjectData()).filter(([id])=>id!=='attachments'||attachmentMeta().length>0)}
-function fascicolo(){return `<div class='card'><h2>Stampa fascicolo tecnico · v1.9.23</h2><p class='muted'>Stampa A4 del fascicolo o dei singoli documenti. Le sezioni vuote non vengono stampate. Gli allegati originali (PDF e immagini) sono aggiunti come pagine, non come elenco di nomi.</p><h3>Modalità di stampa</h3><div class='actions'><button type='button' onclick='printSintetica()'>Di.Co. sintetica</button><button type='button' class='secondary' onclick='printFascicolo()'>Fascicolo tecnico completo</button><button type='button' class='secondary' onclick='printSelected()'>Stampa personalizzata</button></div><p class='muted'>La Di.Co. sintetica include una copertina Vimer Tek, il modello ministeriale, la relazione tecnica e materiali compatta, le prove registrate, lo schema unifilare e tutti gli allegati originali caricati, senza indice né duplicazioni delle relazioni. Non elimina allegati obbligatori né certifica le verifiche.</p><h3>Documenti da stampare (modalità personalizzata)</h3><div class='print-options'>${availablePrintSections().map(([id,title])=>`<label class='print-option'><input type='checkbox' data-print-section='${id}' ${id==='cover'?'':'checked'}> ${esc(title)}</label>`).join('')}</div>${!attachmentMeta().length?'<p class=muted>Non ci sono allegati originali da stampare: carica PDF o immagini nella sezione Allegati. I vecchi nomi da soli non bastano.</p>':''}<p class='muted'>Il modello Allegato I si stampa soltanto quando i dati e le verifiche richiesti sono stati confermati. Restano necessarie le firme e la documentazione tecnica effettiva. La copertina non è stata modificata.</p></div><div class='card'><h3>Anteprima copertina</h3><div class='cover'><img src='assets/logo-vimertek.png' alt='Vimer Tek'><h2>FASCICOLO TECNICO IMPIANTO ELETTRICO</h2><h3>${esc(state.doc)}</h3><div>${esc(state.practiceNo)}</div><div class='box'><b>Cliente:</b> ${esc(state.client||'Da compilare')}<br><b>Ubicazione:</b> ${esc([state.address,state.city,state.province].filter(Boolean).join(', ')||'Da compilare')}<br><b>Intervento:</b> ${esc(state.work)}<br><b>Impresa:</b> ${esc(state.company||'Da compilare')}<br><b>Responsabile tecnico:</b> ${esc(state.technician||'Da compilare')}</div></div></div>`}
+function fascicolo(){return `<div class='card'><h2>Stampa fascicolo tecnico · v1.9.24</h2><p class='muted'>Stampa A4 del fascicolo o dei singoli documenti. Le sezioni vuote non vengono stampate. Gli allegati originali (PDF e immagini) sono aggiunti come pagine, non come elenco di nomi.</p><h3>Modalità di stampa</h3><div class='actions'><button type='button' onclick='printSintetica()'>Di.Co. sintetica</button><button type='button' class='secondary' onclick='printFascicolo()'>Fascicolo tecnico completo</button><button type='button' class='secondary' onclick='printSelected()'>Stampa personalizzata</button></div><p class='muted'>La Di.Co. sintetica include una copertina Vimer Tek, il modello ministeriale, la relazione tecnica e materiali compatta, le prove registrate, lo schema unifilare e tutti gli allegati originali caricati, senza indice né duplicazioni delle relazioni. Non elimina allegati obbligatori né certifica le verifiche.</p><h3>Documenti da stampare (modalità personalizzata)</h3><div class='print-options'>${availablePrintSections().map(([id,title])=>`<label class='print-option'><input type='checkbox' data-print-section='${id}' ${id==='cover'?'':'checked'}> ${esc(title)}</label>`).join('')}</div>${!attachmentMeta().length?'<p class=muted>Non ci sono allegati originali da stampare: carica PDF o immagini nella sezione Allegati. I vecchi nomi da soli non bastano.</p>':''}<p class='muted'>Il modello Allegato I si stampa soltanto quando i dati e le verifiche richiesti sono stati confermati. Restano necessarie le firme e la documentazione tecnica effettiva. La copertina non è stata modificata.</p></div><div class='card'><h3>Anteprima copertina</h3><div class='cover'><img src='assets/logo-vimertek.png' alt='Vimer Tek'><h2>FASCICOLO TECNICO IMPIANTO ELETTRICO</h2><h3>${esc(state.doc)}</h3><div>${esc(state.practiceNo)}</div><div class='box'><b>Cliente:</b> ${esc(state.client||'Da compilare')}<br><b>Ubicazione:</b> ${esc([state.address,state.city,state.province].filter(Boolean).join(', ')||'Da compilare')}<br><b>Intervento:</b> ${esc(state.work)}<br><b>Impresa:</b> ${esc(state.company||'Da compilare')}<br><b>Responsabile tecnico:</b> ${esc(state.technician||'Da compilare')}</div></div></div>`}
 function printFascicolo(){printDocuments(availablePrintSections().map(x=>x[0]))}
 function printSelected(){const ids=[...document.querySelectorAll('[data-print-section]:checked')].map(x=>x.dataset.printSection);if(!ids.length){alert('Seleziona almeno un documento.');return}printDocuments(ids)}
 
@@ -602,7 +602,7 @@ function compactTechnicalPrint(){
  <h3>Materiali principali</h3>
  ${compactTable(['Componente','Marca / modello','Quantità','Posizione'],rows)}
  ${protection}${circuits}
- <p class="vt-compact-note">Dati dichiarati dall'installatore. Verificare idoneità, identificazione, prestazioni e corrispondenza con progetto e schema dell'impianto effettivamente realizzato.</p>
+ <p class="vt-compact-note"><b>Conformità dei materiali e idoneità all’ambiente di installazione:</b> ${state.vtV1910?.ministerial?.materialsComplianceRefs?esc(state.vtV1910.ministerial.materialsComplianceRefs):'Riferimenti a documenti, dichiarazioni di conformità e norme di prodotto da verificare e completare prima della sottoscrizione.'} I dati sono dichiarati dal compilatore; verificare anche la corrispondenza al progetto e allo schema as-built.</p>
  </section>`;
 }
 function compactTestPrint(){
@@ -726,7 +726,12 @@ function ministerialDico(){
   const nomeProgettista=redattore?.role==='responsabile_tecnico'&&!/responsabile\s+tecnico/i.test(progettista)?progettista+' (responsabile tecnico dell’impresa)':progettista;
  const iscrizione=state.registryNumber||m.regNo;
  const camera=state.registryOffice||m.regOffice;
- const note=Array.isArray(state.attachments)?state.attachments.join('; '):'';
+ const originalFiles=Array.isArray(state.attachments)?state.attachments.filter(Boolean):[];
+ const optionalDocs=String(m.otherAttachments||'').trim();
+ const extraBuilding=[m.scala?'Scala '+m.scala:'',m.floor?'Piano '+m.floor:'',m.interno?'Interno '+m.interno:''].filter(Boolean).join(' · ');
+ const electric=!state.installationType||['Impianto elettrico','Fotovoltaico'].includes(state.installationType);
+ const maxKw=String(m.maxPowerKw||'').trim();
+ const maxPowerLabel=maxKw?maxKw+(/\\bkW\\s*$/i.test(maxKw)?'':' kW'):'Da indicare (kW)';
  return `<section class='print-section ministerial-dico vt-allegato-1'>
  <div class='vt-dico-law'>D.M. 37/2008 · Allegato I (modello aggiornato dal D.M. 19 maggio 2010)</div>
  <h2>DICHIARAZIONE DI CONFORMITÀ DELL’IMPIANTO ALLA REGOLA DELL’ARTE</h2>
@@ -737,9 +742,10 @@ function ministerialDico(){
  n. <b>${e(iscrizione)}</b>, esecutrice dell’impianto di seguito descritto:</p>
  <p><b>Impianto:</b> ${e(state.workDescription)}<br>
  <b>Committente:</b> ${e(state.client)} · CF/P.IVA ${e(state.clientTax)}<br>
- <b>Edificio / unità immobiliare:</b> ${e(loc)}<br>
+ <b>Edificio / unità immobiliare:</b> ${e(loc)}${extraBuilding?' · '+e(extraBuilding):''}<br>
+ <b>Proprietario:</b> ${m.owner?e(m.owner):'<em>Da confermare</em>'}<br>
  <b>Destinazione d’uso:</b> ${e(state.use)} · <b>Tipo intervento:</b> ${e(state.work)}<br>
- <b>Impianto elettrico:</b> ${e(state.phase)} ${e(state.voltage)}, sistema ${e(state.earth)}</p>
+ <b>Impianto elettrico:</b> ${e(state.phase)} ${e(state.voltage)}, sistema ${e(state.earth)}${electric?' · <b>Potenza massima impiegabile:</b> '+e(maxPowerLabel):''}</p>
  <h3>DICHIARA</h3>
  <p>Sotto la propria personale responsabilità, che l’impianto è stato realizzato in modo conforme alla regola dell’arte secondo quanto previsto dall’art. 6 del D.M. 37/2008, tenuto conto delle condizioni di esercizio e degli usi cui è destinato l’edificio, avendo in particolare:</p>
  <ul class='vt-dico-declarations'>
@@ -749,14 +755,15 @@ function ministerialDico(){
  <li>controllato l’impianto ai fini della sicurezza e della funzionalità, con esito positivo, eseguendo le verifiche richieste dalle norme e dalla legge.</li>
  </ul>
  <h3>ALLEGATI OBBLIGATORI</h3>
- <p class="vt-dico-attachments">${[['attachProject','Progetto ai sensi degli artt. 5 e 7 (e relative varianti ove previste)'],['attachMaterials','Relazione con tipologie dei materiali utilizzati'],['attachScheme','Schema dell’impianto realizzato'],['attachPrior','Riferimento a dichiarazioni di conformità precedenti o parziali, già esistenti, ove pertinenti'],['attachCertificate','Copia del certificato di riconoscimento dei requisiti tecnico-professionali']].map(([key,title])=>'<span class="vt-dico-annex-row"><span class="vt-dico-annex-box">'+(m[key]===true?'☒':'☐')+'</span> '+esc(title)+'</span>').join('')}</p>
-  <p><b>Allegati facoltativi:</b> ${e(note||'Nessuno')}</p>
+ <p class="vt-dico-attachments">${[['attachProject','Progetto ai sensi degli artt. 5 e 7 (e relative varianti ove previste)'],['attachMaterials','Relazione con tipologie dei materiali utilizzati'],['attachScheme','Schema dell’impianto realizzato'],['attachPrior','Riferimento a dichiarazioni di conformità precedenti o parziali, già esistenti, ove pertinenti'],['attachCertificate','Copia del certificato di riconoscimento dei requisiti tecnico-professionali']].map(([key,title])=>'<span class="vt-dico-annex-row"><span class="vt-dico-annex-box">'+(m[key]===true?'☒':'☐')+'</span> '+esc(title)+'</span>').join('')}${m.attachOther===true?'<span class="vt-dico-annex-row"><span class="vt-dico-annex-box">☒</span> Attestazione di conformità per sistemi o materiali non normalizzati (quando applicabile)</span>':''}</p>
+ ${optionalDocs?'<p><b>Allegati facoltativi:</b> '+e(optionalDocs)+'</p>':''}
+ ${originalFiles.length?'<p><b>File originali materialmente allegati:</b> '+originalFiles.map(x=>e(x)).join('; ')+'</p>':''}
  <h3>DECLINA</h3>
  <p>Ogni responsabilità per sinistri a persone o cose derivanti da manomissioni dell’impianto da parte di terzi ovvero da carenze di manutenzione o riparazione.</p>
  <p><b>Data:</b> ${e(state.dicoDate)} &nbsp; <b>Luogo:</b> ${e(state.dicoPlace)}</p>
  <div class='vt-dico-signatures'>
- <div><b>IL RESPONSABILE TECNICO</b><p>${e(state.technician)}</p><span>Timbro e firma</span></div>
- <div><b>IL DICHIARANTE</b><p>${e(firm)}</p><span>Timbro e firma</span></div>
+ <div><b>IL RESPONSABILE TECNICO</b><p>${e(state.technician)}</p><span>Firma leggibile (senza timbro)</span></div>
+ <div><b>IL DICHIARANTE</b><p>${e(firm)}</p><span>Timbro e firma leggibile</span></div>
  </div>
  <p class='vt-dico-warnings'><b>Avvertenze per il committente:</b> responsabilità del committente e del proprietario secondo l’art. 8 del D.M. 37/2008.</p>
  </section>`;
@@ -786,6 +793,7 @@ const html=`<!doctype html><html lang='it'><head><meta charset='utf-8'><title>${
 }
 @page copertina {size:A4;margin:0;@bottom-center {content:none;border:0}@bottom-left {content:none;border:0}@bottom-right {content:none;border:0}}
 @page indice {size:A4;margin:17mm 15mm 20mm;@bottom-center {content:none;border:0}@bottom-left {content:none;border:0}@bottom-right {content:none;border:0}}
+@page ministeriale {size:A4;margin:17mm 15mm 19mm;@bottom-center {content:none;border:0}@bottom-left {content:none;border:0}@bottom-right {content:none;border:0}}
 @page fvA3 {size:A3 landscape;margin:12mm 15mm 32mm;}
 @page allegatoOrizzontale {size:A3 landscape;margin:10mm 12mm 26mm;}
 @media print{.print-section.vt-fv-a3{page:fvA3!important;padding:0!important;margin:0!important;break-before:page!important;break-inside:avoid!important}.vt-fv-a3 .vt-unifilar-sheet-svg{width:100%;max-width:390mm!important}.vt-fv-a3 svg{width:100%;height:auto;max-height:244mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
@@ -794,6 +802,7 @@ const html=`<!doctype html><html lang='it'><head><meta charset='utf-8'><title>${
   .index-page{page:indice;break-before:page;}
   .print-section{page:auto;break-before:page;padding-bottom:5mm}
 .print-section.ministerial-dico{
+  page:ministeriale!important;
   font-size:10.5pt;
   line-height:1.22;
   padding-top:0;
