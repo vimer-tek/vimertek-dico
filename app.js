@@ -178,6 +178,55 @@ function rtAutoInfo(){
  return {c,suggestions,vocCold,iscDesign,drops};
 }
 
+
+function rtAutoFill(){
+ if(!saveProjectRT(false))return;
+ const p=projectRTStore(),a=rtAutoInfo(),filled=[];
+ for(const [key,value] of Object.entries(a.suggestions)){
+  if(String(p[key]||'').trim())continue;
+  p[key]=value;
+  filled.push(key);
+ }
+ p.reviewed=false;
+ delete p.reviewedFingerprint;
+ save(false);
+ render();
+ alert(filled.length?'Dati ricavati inseriti solo nei campi vuoti: '+filled.join(', ')+'.\n\nVerifica i risultati e completa i controlli manuali.':'Non ci sono altri campi vuoti compilabili automaticamente. I tuoi valori già presenti non sono stati sovrascritti.');
+}
+function rtAutoEditor(){
+ const p=projectRTStore(),a=rtAutoInfo(),c=a.c;
+ const input=(key,label,placeholder='')=>'<label>'+esc(label)+'<input id="vt-rt-'+key+'" value="'+escAttr(p[key]||'')+'" oninput="rtReviewChanged()" placeholder="'+escAttr(placeholder)+'"></label>';
+ const rows=[
+ ['Potenza campo FV',Number.isFinite(c.pKw)?rtItNumber(c.n,0)+' × '+rtItNumber(c.wp,0)+' Wp = '+rtItNumber(c.pKw)+' kWp':'Dati modulo/potenza mancanti'],
+ ['Stringhe FV',Number.isFinite(c.strings)?c.strings+' × '+c.per+' moduli · '+(c.consistent===false?'ATTENZIONE: quantità non coerenti':c.consistent===true?'quantità coerenti':'da verificare'):'Configurazione non interpretabile'],
+ ['Rapporto DC/AC',Number.isFinite(c.ratio)?rtItNumber(c.ratio,3)+' (confronto numerico)':'Non calcolabile'],
+ ['Voc massima a freddo',Number.isFinite(a.vocCold)?rtItNumber(a.vocCold,2)+' V DC per stringa':'Richiede Voc STC, coeff. temperatura e temperatura minima cella'],
+ ['Corrente di dimensionamento',Number.isFinite(a.iscDesign)?rtItNumber(a.iscDesign,3)+' A / stringa':'Richiede Isc STC e fattore di progetto'],
+ ['Caduta di tensione DC indicativa',a.drops.filter(x=>Number.isFinite(x.delta)).map(x=>x.label+': '+rtItNumber(x.delta,2)+' V ('+rtItNumber(x.percent,2)+'%)').join('; ')||'Richiede dati di targa Vmp/Imp, materiale, temperatura e tratte confermate']
+ ];
+ const cableRows=rtRouteRows().map(x=>[x.label,x.cable||'—',x.section?x.section+' mm²':'—',x.length?x.length+' m':'—',x.status==='si'?'Confermata nella pratica':'Da verificare']);
+ return '<div class="vt-rt-auto-preview"><h3>Recupero automatico e calcoli FV</h3>'
+ +'<p class="muted">I cavi, i quadri e le protezioni sono già letti dalla pratica. Per calcolare Voc a freddo, corrente di progetto e una caduta DC indicativa, inserisci i parametri reali di targa una sola volta. Nessun valore è presunto.</p>'
+ +'<div class="grid">'+input('vocStcV','Voc modulo STC (V)','Es. valore verificato su datasheet')
+ +input('vocTempPct','Coefficiente Voc (%/°C, negativo)','Es. -0,25')
+ +input('minCellTempC','Temperatura minima di progetto della cella (°C)','Da calcolo climatico')
+ +input('iscStcA','Isc modulo STC (A)','Da scheda tecnica')
+ +input('iscDesignFactor','Fattore di corrente di progetto dichiarato','Indicare criterio e fattore, non presunto')
+ +input('vmpStcV','Vmp modulo STC (V)','Per stima caduta DC')
+ +input('impStcA','Imp modulo STC (A)','Per stima caduta DC')
+ +'<label>Materiale conduttori per stima ΔV<select id="vt-rt-cableMaterial" onchange="rtReviewChanged()">'
+ +['','Rame','Alluminio'].map(x=>'<option value="'+escAttr(x)+'"'+((p.cableMaterial||'')===x?' selected':'')+'>'+(x?esc(x):'Da indicare')+'</option>').join('')
+ +'</select></label>'
+ +input('conductorTempC','Temperatura conduttore di calcolo (°C)','Da condizioni reali di posa')
+ +'</div>'
+ +'<button type="button" class="secondary" onclick="rtAutoFill()">Recupera dati e compila soltanto i campi vuoti</button>'
+ +'<h3>Riepilogo dei calcoli disponibili</h3>'+printableTable(['Parametro','Risultato / informazione mancante'],rows)
+ +'<h3>Tratte cavo già inserite nella pratica</h3>'
+ +(cableRows.length?printableTable(['Tratta','Cavo','Sezione','Lunghezza','Stato'],cableRows):'<p class="muted">Nessuna tratta strutturata disponibile: compila prima Quadri e circuiti.</p>')
+ +'<p class="muted">ΔV DC è una stima resistiva: ΔV = 2 × L × Imp × ρ(T) / S, assumendo andata e ritorno della stessa sezione; non comprende connessioni, ombreggiamenti, condizioni variabili, verifica di portata o limiti normativi. Non riempie automaticamente il campo “Caduta di tensione verificata”.</p>'
+ +'</div>';
+}
+
 function rtIssues(){
  const r=projectRTStore(),a=[];
  if(!String(state.technician||'').trim())a.push('Responsabile tecnico non indicato nella pratica');
