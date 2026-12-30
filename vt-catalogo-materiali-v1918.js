@@ -119,6 +119,7 @@ function productArea(){
  '<button type="button" class="secondary" onclick="vtMaterialCatalog.openWeb()">Cerca scheda sul web</button>'+
  '</div>'+
  '<div class="box" style="margin:10px 0">'+inputDesc+'</div>'+
+ (current==='Fotovoltaico'?'<label style="display:flex;align-items:center;gap:8px"><input id="vt-material-sync" type="checkbox" style="width:auto"> Aggiorna anche i campi generali dell’impianto FV ancora vuoti, solo dove la scheda identifica dati certi (mai caratteristiche mancanti o potenza di una famiglia di moduli)</label>':'')+
  '<h3>Caratteristiche documentate e fonte</h3>'+
  '<div class="grid">'+
  '<label>Caratteristiche tecniche (riportare solo i dati verificati)<textarea id="vtMat_specs" rows="3" placeholder="Es. 5,12 kWh, 51,2 V, LiFePO4; targa verificata">'+esc(d.specs)+'</textarea></label>'+
@@ -180,6 +181,25 @@ function validEntry(d,requireSource){
  return true;
 }
 function ensureDeviceArray(){if(!Array.isArray(state.vtDevices))state.vtDevices=[];return state.vtDevices;}
+function syncPvFields(record,selected,qty){
+ if(scope()!=='Fotovoltaico'||document.getElementById('vt-material-sync')?.checked!==true)return;
+ const item=selected&&match(record,selected)?selected:null;
+ if(!item||!BUILT_IN.some(x=>match(x,item)))return;
+ const put=(key,value)=>{if(!clean(state[key])&&value)state[key]=String(value);};
+ if(item.brand==='Deye'&&item.model==='SUN-6K-SG05LP1-EU'){
+  put('vtPvInverter','Deye SUN-6K-SG05LP1-EU');
+  put('vtPvPotenzaInverter','6');
+ }
+ if(item.brand==='V-TAC'&&item.model==='VT-51201-W'){
+  put('vtPvAccumulo',qty+' × V-TAC VT-51201-W');
+  put('vtPvAccumuloKwh',(5.12*qty).toFixed(2).replace('.',','));
+ }
+ if(item.brand==='Trina Solar'&&item.model==='TSM-NEG9RC.27'){
+  put('vtPvModuli','Trina Solar TSM-NEG9RC.27');
+  put('vtPvNmoduli',qty);
+  // Wp purposely not inferred: multiple ratings share the same family code.
+ }
+}
 function add(){
  if(enforce())return alert('Pratica bloccata: apri una revisione modificabile prima di inserire materiali.');
  const d=read();if(!validEntry(d,false))return;
@@ -195,6 +215,7 @@ function add(){
  const record={type:d.type,brand:d.brand,model:d.model,qty,area:d.area||'Da indicare',
   notes:specs?specs.slice(0,260):'',catalogSource:source,catalogSpecs:specs,catalogStatus:status,
   catalogAddedAt:new Date().toISOString().slice(0,10)};
+ syncPvFields(record,selected,qty);
  if(scope()==='Impianto elettrico'){
   if(typeIsFrutto(d.type)){
    if(!Array.isArray(state.fruits))state.fruits=[];
