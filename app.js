@@ -307,7 +307,7 @@ function rtLine(label,value){
 }
 function rtNumber(raw){
  const s=String(raw??'').replace(',','.').trim();
- return /^\d+(?:\.\d+)?$/.test(s)?Number(s):NaN;
+ return /^[+-]?\d+(?:\.\d+)?$/.test(s)?Number(s):NaN;
 }
 function rtItNumber(v,digits=3){
  return Number.isFinite(v)?v.toLocaleString('it-IT',{maximumFractionDigits:digits}):'Da verificare';
