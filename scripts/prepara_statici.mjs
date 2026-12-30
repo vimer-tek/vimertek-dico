@@ -9,6 +9,7 @@ const files = [
   "vt-configuratore-quadri-v1914.js",
   "vt-fv-tavola-v1916.js",
   "vt-catalogo-quadri-v1917.js",
+  "vt-catalogo-materiali-v1918.js",
   "vt-centro-operativo-v199.js",
   "vt-completamento-v1910.js",
   "firma-vimertek-solo-grafica.js",
