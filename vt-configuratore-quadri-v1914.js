@@ -200,7 +200,7 @@ function diagram(){
  }).join('');
 }
 function table(){
- const rows=current().map(d=>'<tr><td>'+esc(boardLabel(d.board)+' / '+branchLabel(d.board,d.branch))+'</td><td>'+esc(d.tag)+'</td><td>'+esc(typeName(d.type))+'</td><td>'+esc(d.brand+' '+d.model)+'</td><td>'+esc([description(d),d.installation,d.tapTarget,d.notes].filter(Boolean).join(' · '))+'</td><td>'+esc(d.position||'Da definire')+'</td></tr>').join('');
+ const rows=current().map(d=>'<tr><td>'+esc(boardLabel(d.board)+' / '+branchLabel(d.board,d.branch))+'</td><td>'+esc(d.tag)+'</td><td>'+esc(typeName(d.type))+'</td><td>'+esc(exactModel(d))+'</td><td>'+esc([description(d),d.installation,d.tapTarget,d.notes].filter(Boolean).join(' · '))+'</td><td>'+esc(d.position||'Da definire')+'</td></tr>').join('');
  return '<section class="print-section"><h2>Dispositivi e protezioni registrati nei quadri</h2><p>Le caratteristiche sono dichiarate dall’installatore e devono corrispondere alle targhette ed al progetto applicabile.</p><table><thead><tr><th>Quadro / ramo</th><th>Sigla</th><th>Tipo</th><th>Marca / modello</th><th>Caratteristiche</th><th>Posizione</th></tr></thead><tbody>'+rows+'</tbody></table></section>';
 }
 const oldCircuits=circuits;
