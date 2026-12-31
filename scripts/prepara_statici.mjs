@@ -12,7 +12,7 @@ const files = [
   "vt-catalogo-materiali-v1918.js",
   "vt-centro-operativo-v199.js",
   "vt-completamento-v1910.js",
-  "vt-progetto-sintetico-v1929.js",
+  "vt-progetto-sintetico-v1930.js",
   "firma-vimertek-solo-grafica.js",
   "assets/pdf.min.mjs",
   "assets/pdf.worker.min.mjs",
